@@ -1,0 +1,48 @@
+name: Publish private Expo Go preview
+on:
+  workflow_dispatch:
+    inputs:
+      confirmed_private_project:
+        description: "AniChan専用Expoプロジェクトのアクセス範囲を本人限定と確認した"
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: anichan-expo-preview
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: inputs.confirmed_private_project && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+      EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
+      CI: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Validate Expo project setting
+        run: node -e "if(!/^[0-9a-fA-F-]{36}$/.test(process.env.EXPO_PROJECT_ID||'')) throw Error('Set EXPO_PROJECT_ID for AniChan first')"
+      - name: Publish Expo Go-compatible update
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_NO_VCS: '1'
+          EAS_BUILD_NO_EXPO_GO_WARNING: 'true'
+        run: |
+          test -n "$EXPO_TOKEN" || { echo "EXPO_TOKEN secret is missing"; exit 1; }
+          npx --yes eas-cli@28.5.0 update --channel preview --platform ios --environment preview --message "AniChan ${GITHUB_SHA:0:12}" --emit-metadata --non-interactive
+          runtime=$(jq -er '.updates[] | select(.platform == "ios") | .runtimeVersion | select(test("^exposdk:[0-9]+[.]0[.]0$"))' dist/eas-update-metadata.json)
+          test -n "$runtime"
+          echo "Expo Go preview runtime verified."

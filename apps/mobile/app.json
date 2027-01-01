@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "アニちゃん",
+    "slug": "anichan",
+    "version": "0.1.0",
+    "scheme": "anichan",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "ios": {"bundleIdentifier": "com.disnana.anichan", "supportsTablet": true},
+    "android": {"package": "com.disnana.anichan"},
+    "web": {"output": "single"},
+    "plugins": ["expo-router"]
+  }
+}

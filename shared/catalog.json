@@ -1,0 +1,50 @@
+[
+  {
+    "id": 1,
+    "season": "冬",
+    "title": "アラフォー賢者の異世界生活日記",
+    "type": "TVアニメ",
+    "status": "見放題",
+    "air": "2027-01-04 21:30:00",
+    "dmm": "DMM見放題／1/7(木)22:30から毎週（KADOKAWA公式ラジオのその他サイト枠＋公式ONAIR掲載）",
+    "link": "https://tv.dmm.com/vod/detail/?season=js129ooqy8d8a7n9at6tw18o5",
+    "other": "",
+    "genre": "異世界・ファンタジー",
+    "official": "https://arafo-kenja.com/onair/",
+    "updated": "2027-01-01",
+    "pv": "FKMTWu5Lzok",
+    "key": "work-7959d117109adc24"
+  },
+  {
+    "id": 2,
+    "season": "冬",
+    "title": "ガチャを回して仲間を増やす 最強の美少女軍団を作り上げろ",
+    "type": "TVアニメ",
+    "status": "見放題予定",
+    "air": "2027-01-07 21:25:00",
+    "dmm": "DMM配信1/10(日)21:25から毎週。見放題は二次情報で確認、公式一覧は料金区分なし",
+    "link": "https://tv.dmm.com/vod/detail/?season=cmcifby1a31qs3cqhpftyts97",
+    "other": "",
+    "genre": "異世界・ファンタジー",
+    "official": "https://gachanime.jp/onair/",
+    "updated": "2027-01-01",
+    "pv": "5mxvOqtVwzs",
+    "key": "work-5113782544508188"
+  },
+  {
+    "id": 3,
+    "season": "冬",
+    "title": "真の聖女である私は追放されました。だからこの国はもう終わりです",
+    "type": "TVアニメ",
+    "status": "見放題",
+    "air": "2027年冬／1/10(日)23:00 TOKYO MX",
+    "dmm": "配信予定（DMM作品ページ確認済）／2027-01-13(水) 23:30／毎週水曜順次／見放題（作品公式）",
+    "link": "https://tv.dmm.com/vod/detail/?season=9fm7cvi6j9rtg0eg2wq6zdn0q",
+    "other": "dアニメ・U-NEXT・アニメ放題1/10 23:30先行、ABEMA・Hulu・Prime Video等1/13 23:30",
+    "genre": "異世界・ファンタジー",
+    "official": "https://www.shinnoseijo-anime.com/onair/",
+    "updated": "2027-01-01",
+    "pv": "ohwH_V7nhqE",
+    "key": "work-e83fbc63e4ca6b62"
+  }
+]

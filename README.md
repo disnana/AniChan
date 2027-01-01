@@ -11,6 +11,18 @@
 
 公開リポジトリにはコードと公知のサンプル作品のみを保存します。個人の視聴履歴、Google Sheetsの実データ、Expoのアクセストークン、DMM/ABEMA認証情報は含みません。
 
+## ローカル開発
+
+```sh
+node --test tests/contract.test.mjs
+npm --prefix apps/web test
+npm --prefix apps/web run build
+npm --prefix apps/mobile ci
+npm --prefix apps/mobile run typecheck
+npm --prefix apps/mobile test
+cd apps/mobile && npm start
+```
+
 ## 個人用配信
 
 Web/PWA版は静的ファイルとしてホスティング。Expo Go版は専用のExpoプロジェクトに対してEAS Updateを使う方針です。アカウント・プロジェクトの設定と端末への配信はまだ未実施です。詳細は [配信手順](docs/deploy.md) を参照してください。

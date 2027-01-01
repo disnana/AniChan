@@ -1,0 +1,27 @@
+import React,{createContext,useContext,useEffect,useState,useRef,useCallback} from 'react';
+import {readLocal,writeLocal} from './storage';
+import demo from '../../../shared/catalog.json';
+import {initialSnapshot,parseBackup,mergeBackup,type Snapshot,type Work,type Collection} from './model';
+const KEY='anichan.collection.v1';
+const defaultState=initialSnapshot(demo as Work[]);
+type Store={snapshot:Snapshot;loaded:boolean;storageError:string;change:(fn:(s:Snapshot)=>Snapshot)=>void;collection:(fn:(c:Collection)=>Collection)=>void};
+const Context=createContext<Store|null>(null);
+const read=()=>readLocal(KEY);
+const write=(value:string)=>writeLocal(KEY,value);
+export function StoreProvider({children}:{children:React.ReactNode}){
+  const [snapshot,setSnapshot]=useState(defaultState),[loaded,setLoaded]=useState(false),[storageError,setStorageError]=useState('');
+  const latest=useRef(snapshot), queue=useRef(Promise.resolve());
+  useEffect(()=>{let active=true;read().then(raw=>{
+    if(!active)return;
+    if(raw){const stored=parseBackup(raw);const merged=mergeBackup(defaultState,stored);latest.current=merged;setSnapshot(merged);}
+  }).catch(()=>{if(active)setStorageError('保存データを読み込めませんでした。元データを上書きしないでください。');}).finally(()=>{if(active)setLoaded(true)});return()=>{active=false}},[]);
+  const change=useCallback((fn:(s:Snapshot)=>Snapshot)=>{
+    if(!loaded||storageError)throw Error('端末保存の準備ができていません');
+    const next=fn(latest.current);latest.current=next;setSnapshot(next);
+    const data=JSON.stringify(next);
+    queue.current=queue.current.catch(()=>{}).then(()=>write(data)).catch(()=>{setStorageError('端末への保存に失敗しました。バックアップをコピーしてください。');});
+  },[loaded,storageError]);
+  const collection=useCallback((fn:(c:Collection)=>Collection)=>change(s=>({...s,collection:fn(s.collection)})),[change]);
+  return <Context.Provider value={{snapshot,loaded,storageError,change,collection}}>{children}</Context.Provider>;
+}
+export function useStore(){const store=useContext(Context);if(!store)throw Error('Store unavailable');return store}
