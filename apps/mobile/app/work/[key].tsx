@@ -1,3 +1,5 @@
+import {phone} from '../../src/phone';
+import {PhoneDetail} from '../../src/PhoneDetail';
 import React,{useState} from 'react';
 import {View,Text,ScrollView,Pressable,Alert,Platform,StyleSheet} from 'react-native';
 import {Image} from 'expo-image';
@@ -23,6 +25,18 @@ export default function Detail(){
  function record(){modify(old=>({...old,history:mergeHistory(old.history,[{workKey:w!.key,title:w!.title,provider,episode:episode.trim()||undefined,viewedAt:new Date().toISOString()}])}));setEpisode('')}
  function External({label,url}:{label:string;url:string}){return <Pressable accessibilityRole="link" onPress={()=>void openURL(url)} style={{minHeight:40,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:p.line}}><Text style={{color:p.text,fontSize:14,fontWeight:'500'}}>{label}</Text><Text style={{color:p.sub,fontSize:16}}>↗</Text></Pressable>}
  const row={borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:p.line,paddingTop:14,gap:9} as const;
+ const info=( <View style={row}><Text style={{color:p.text,fontSize:16,fontWeight:'700'}}>配信先・作品情報</Text><Body>{w.other||'確認中'}</Body>{w.other.includes('ABEMA')&&<External label="ABEMAで探す" url={'https://abema.tv/search?q='+encodeURIComponent(w.title)}/>}
+ {w.other.includes('Prime Video')&&<External label="Prime Videoで探す" url={'https://www.amazon.co.jp/s?k='+encodeURIComponent(w.title)+'&i=instant-video'}/>}
+ {!!w.official&&<External label="作品公式サイト" url={w.official}/>}<Text style={{color:p.sub,fontSize:11}}>確認日: {w.updated||'未確認'}</Text></View>
+);
+ const library=( <View style={row}><Text style={{color:p.text,fontSize:16,fontWeight:'700'}}>マイリスト</Text>{c.categories.length===0?<Body muted>マイリスト画面でカテゴリを作れます。</Body>:<View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>{c.categories.map(n=><Pill key={n} label={n} selected={(c.assignments[w.key]||[]).includes(n)} onPress={()=>modify(x=>toggleCategory(x,w.key,n))}/>)}</View>}
+ <Label>通知希望</Label><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{reminderChoices.map(s=><Pill key={s} label={s} selected={(c.reminders[w.key]||'通知なし')===s} onPress={()=>modify(x=>({...x,reminders:{...x.reminders,[w.key]:s}}))}/>)}</View><Body muted>通知設定がONで確定日時がある場合に端末内で通知します。リアルタイムの続報通知は未対応です。</Body></View>
+);
+ const recordPanel=( <View style={row}><Text style={{color:p.text,fontSize:16,fontWeight:'700'}}>視聴を記録する</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{providers.map(v=><Pill key={v} label={v==='manual'?'手動':v} selected={provider===v} onPress={()=>setProvider(v)}/>)}</View><Field value={episode} onChangeText={setEpisode} placeholder="話数（任意）"/><Button label="視聴済みとして記録" primary disabled={!loaded} onPress={record}/></View>
+);
+ if(phone)return <Page><PhoneDetail key={w.key} work={w} favorite={fav} toggle={()=>modify(c=>setFavorite(c,w.key,!fav))}
+ info={<><Body>配信：{w.dmm||'未発表'}</Body><Body muted>放送：{w.air||'未発表'}</Body>{info}</>}
+ library={library} record={recordPanel}/></Page>;
  return <Page>
  <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingHorizontal:16,paddingVertical:6}}>
   <Pressable accessibilityRole="button" accessibilityLabel="戻る" onPress={()=>router.back()} hitSlop={6} style={{width:36,height:36,borderRadius:18,backgroundColor:p.surface2,alignItems:'center',justifyContent:'center'}}><Icon name="back" size={23} color={p.text}/></Pressable>
@@ -39,11 +53,6 @@ export default function Detail(){
  {w.pv&&<View style={row}><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:p.text,fontSize:16,fontWeight:'700'}}>公式PV</Text><Pressable accessibilityRole="link" onPress={()=>void openURL('https://www.youtube.com/watch?v='+w.pv)} hitSlop={8}><Text style={{color:p.sub,fontSize:12}}>YouTube ↗</Text></Pressable></View>
  {!!w.image&&(play?<View style={{borderRadius:5,overflow:'hidden'}}><Player id={w.pv}/></View>:poster&&!broken?<Pressable accessibilityRole="button" accessibilityLabel="公式PVプレイヤーを開く" onPress={()=>setPlay(true)} style={{borderRadius:5,overflow:'hidden'}}><Image source={{uri:poster}} contentFit="contain" cachePolicy="memory-disk" style={{width:'100%',aspectRatio:16/9,backgroundColor:'#17181D'}} onError={()=>setBroken(true)}/><View style={{position:'absolute',top:0,bottom:0,left:0,right:0,alignItems:'center',justifyContent:'center'}}><View style={{width:46,height:46,borderRadius:23,alignItems:'center',justifyContent:'center',backgroundColor:'#000B'}}><Text style={{color:'#FFF',fontWeight:'700',fontSize:20}}>▶</Text></View></View></Pressable>:<Button label="公式PVを開く" onPress={()=>setPlay(true)}/>)}
  </View>}
- <View style={row}><Text style={{color:p.text,fontSize:16,fontWeight:'700'}}>配信先・作品情報</Text><Body>{w.other||'確認中'}</Body>{w.other.includes('ABEMA')&&<External label="ABEMAで探す" url={'https://abema.tv/search?q='+encodeURIComponent(w.title)}/>}
- {w.other.includes('Prime Video')&&<External label="Prime Videoで探す" url={'https://www.amazon.co.jp/s?k='+encodeURIComponent(w.title)+'&i=instant-video'}/>}
- {!!w.official&&<External label="作品公式サイト" url={w.official}/>}<Text style={{color:p.sub,fontSize:11}}>確認日: {w.updated||'未確認'}</Text></View>
- <View style={row}><Text style={{color:p.text,fontSize:16,fontWeight:'700'}}>マイリスト</Text>{c.categories.length===0?<Body muted>マイリスト画面でカテゴリを作れます。</Body>:<View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>{c.categories.map(n=><Pill key={n} label={n} selected={(c.assignments[w.key]||[]).includes(n)} onPress={()=>modify(x=>toggleCategory(x,w.key,n))}/>)}</View>}
- <Label>通知希望</Label><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{reminderChoices.map(s=><Pill key={s} label={s} selected={(c.reminders[w.key]||'通知なし')===s} onPress={()=>modify(x=>({...x,reminders:{...x.reminders,[w.key]:s}}))}/>)}</View><Body muted>通知設定がONで確定日時がある場合に端末内で通知します。リアルタイムの続報通知は未対応です。</Body></View>
- <View style={row}><Text style={{color:p.text,fontSize:16,fontWeight:'700'}}>視聴を記録する</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{providers.map(v=><Pill key={v} label={v==='manual'?'手動':v} selected={provider===v} onPress={()=>setProvider(v)}/>)}</View><Field value={episode} onChangeText={setEpisode} placeholder="話数（任意）"/><Button label="視聴済みとして記録" primary disabled={!loaded} onPress={record}/></View>
+ {info}{library}{recordPanel}
  </ScrollView></Page>
 }
