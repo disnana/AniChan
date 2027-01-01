@@ -73,3 +73,12 @@ dialog{max-height:calc(100dvh - 24px)}
 #syncReview h3{margin:0 0 7px;font-size:16px}
 #syncReview pre{font-family:inherit;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
 #syncReviewData{max-height:180px;overflow:auto;color:var(--mute);font-family:monospace!important}
+.google-pairing{margin:14px 0;padding:13px;border:1px solid var(--line);border-radius:12px}
+.google-pairing>button{min-height:44px}
+.google-pairing p{overflow-wrap:anywhere}
+#googleVerificationCode{display:block;text-align:center;background:var(--panel2);border-radius:9px;font:700 28px ui-monospace,monospace;letter-spacing:.16em;padding:14px;margin:12px 0;user-select:all}
+.google-open{display:block;text-align:center;background:var(--accent2);color:white;padding:13px;border-radius:10px;font-weight:700;min-height:46px}
+.google-pairing button:disabled{opacity:.45;cursor:not-allowed}
+/* Official PV artwork: preserve the full 16:9 image on every screen. */
+.card .card-visual,.card:has(.card-visual:not([hidden])) .card-visual{height:auto;width:auto;aspect-ratio:16/9;min-height:0;max-height:none;background:#121212}
+.card:has(.card-visual:not([hidden])) .card-visual img,.card .card-visual img,.pv-link img,.pv-play img{object-fit:contain;object-position:center}

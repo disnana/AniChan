@@ -3,18 +3,24 @@
   const A=window.AniSync,S=window.AniStorage,L=window.aniSyncLocal;
   const $=id=>document.getElementById(id);
   let pending=null,reviewed=null,busy=false,epoch=0,controller=null;
+  let pairing=null,session=null,pairBusy=false,pairEpoch=0,pairController=null,pairTimer=null,sessionTimer=null,autoPolling=false;
   const status=message=>{$('syncStatus').textContent=message};
-  const credentials=()=>A.config($('syncBase').value,$('syncToken').value);
+  const googleStatus=message=>{$('googleStatus').textContent=message};
+  const credentials=()=>{const base=A.apiBase($('syncBase').value);return A.config(base,$('syncToken').value.trim()||((session&&session.base===base&&session.expiresAt>Date.now())?session.token:''))};
   const same=(a,b)=>!!a&&!!b&&a.base===b.base&&a.token===b.token;
   const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
   const serialized=x=>JSON.stringify(canonical(x));
   function updateButtons(){
-    const disabled=busy||!window.isSecureContext;
+    const disabled=busy||pairBusy||!!pairing||!window.isSecureContext;
     $('syncCatalog').disabled=disabled;
     $('syncCollection').disabled=disabled;
     let ready=false;try{ready=!!reviewed&&same(credentials(),reviewed.credentials)}catch{}
     $('syncPush').disabled=disabled||!ready;
     $('syncApply').disabled=disabled;
+    $('googleStart').disabled=busy||pairBusy||!!pairing||!!session||!window.isSecureContext;
+    $('googlePoll').disabled=busy||pairBusy||!pairing;
+    $('googleRevoke').hidden=!session;
+    $('googleRevoke').disabled=busy||pairBusy||!session;
   }
   function clearReview(){
     pending=null;$('syncReview').hidden=true;$('syncReviewTitle').textContent='同期内容の確認';
@@ -25,18 +31,28 @@
     if(forgetRevision)reviewed=null;
     updateButtons();
   }
+  function clearPair(){
+    ++pairEpoch;if(pairController)pairController.abort();pairController=null;
+    clearTimeout(pairTimer);pairTimer=null;pairBusy=false;pairing=null;autoPolling=false;
+    $('googlePairPanel').hidden=true;$('googleVerificationCode').textContent='';$('googleOpen').removeAttribute('href');
+    updateButtons();
+  }
+  function clearSession(){clearTimeout(sessionTimer);sessionTimer=null;session=null;reviewed=null;updateButtons()}
   function resetConnection(){
-    cancelWork({forgetRevision:true});status('接続情報が変更されました。サーバーのデータを取得してください。');
+    clearPair();clearSession();cancelWork({forgetRevision:true});
+    googleStatus('接続情報が変更されました。必要に応じて再ログインしてください。');
+    status('接続情報が変更されました。サーバーのデータを取得してください。');
   }
   $('syncBase').addEventListener('input',resetConnection);
   $('syncToken').addEventListener('input',resetConnection);
   $('syncDisconnect').onclick=()=>{
     $('syncBase').value='';$('syncToken').value='';
-    cancelWork({forgetRevision:true});status('接続情報を消去しました。');
+    const hadSession=!!session;clearPair();clearSession();cancelWork({forgetRevision:true});status('接続情報を消去しました。');
+    googleStatus(hadSession?'端末内のセッションを消去しました。サーバーでは有効期限まで残る場合があります。':'Googleログインは任意です。');
   };
   $('syncCancel').onclick=()=>{clearReview();updateButtons();status('同期操作を取り消しました。現在のデータは変更されていません。')};
   $('dataDialog').addEventListener('close',()=>{
-    const wasBusy=busy;cancelWork({forgetRevision:wasBusy});if(wasBusy)status('接続処理を中断しました。送信した場合はサーバーのデータを再確認してください。')
+    const wasBusy=busy,wasPair=!!pairing||pairBusy;cancelWork({forgetRevision:wasBusy});if(wasPair){clearPair();googleStatus('ログイン確認を中断しました。')}if(wasBusy)status('接続処理を中断しました。送信した場合はサーバーのデータを再確認してください。')
   });
   // Do not use browser forms/history/storage to carry credentials.
   // A freshly loaded tab starts disconnected even if a browser offers form autofill.
@@ -56,6 +72,7 @@
       onSuccess(result);
     }catch(e){
       if(id!==epoch)return;
+      if(e.code==='auth'&&session&&same(c,session)){clearSession();googleStatus('APIセッションが無効です。再度Googleログインしてください。')}
       if(opts.method==='PUT'){
         reviewed=null;status(e.code==='conflict'?e.message:'送信結果を確認できません。サーバーのデータを再取得してから確認してください。');
       }else{status(e.message||'同期処理に失敗しました。')}
@@ -68,6 +85,73 @@
     if(!window.isSecureContext)throw Error('同期にはHTTPSで配信されたアプリが必要です。');
     return credentials();
   }
+  function schedulePoll(ms){clearTimeout(pairTimer);if(pairing&&autoPolling)pairTimer=setTimeout(pollPair,ms)}
+  async function googleOperation(call,onSuccess,onError){
+    const id=++pairEpoch,abort=new AbortController();pairController=abort;pairBusy=true;updateButtons();
+    const timeout=setTimeout(()=>abort.abort(),20000);
+    try{const result=await call(abort.signal);if(id===pairEpoch)onSuccess(result)}
+    catch(e){if(id===pairEpoch)onError(e)}
+    finally{clearTimeout(timeout);if(id===pairEpoch){pairBusy=false;pairController=null;updateButtons();if(pairing&&autoPolling)schedulePoll(pairing.pollIntervalSeconds*1000)}}
+  }
+  function autoCatalog(c){
+    clearReview();status('Googleログイン後、作品データを取得しています…');
+    run(c,'catalog',{method:'GET'},response=>{
+      const next=A.mergeCatalog(L.snapshot().works,response.works);
+      status(L.applyCatalog(next)?'同期APIから作品データを取得・統合しました。マイリストは変更していません。':'作品データを保存できませんでした。データ管理から再取得できます。');
+    });
+  }
+  function acceptSession(base,result){
+    if(result.expiresAt<=Date.now()){clearPair();googleStatus('APIセッションの期限が切れています。もう一度ログインしてください。');return}
+    clearPair();clearSession();$('syncToken').value='';
+    session={base,token:result.token,expiresAt:result.expiresAt};
+    sessionTimer=setTimeout(()=>{clearSession();cancelWork({forgetRevision:true});googleStatus('APIセッションの期限が切れました。もう一度ログインしてください。')},Math.min(2_147_000_000,result.expiresAt-Date.now()));
+    googleStatus('Googleログイン済み（APIセッション有効期限：'+new Date(result.expiresAt).toLocaleString()+'）');
+    updateButtons();autoCatalog(session);
+  }
+  function pollPair(){
+    if(!pairing||pairBusy)return;
+    clearTimeout(pairTimer);pairTimer=null;
+    const p=pairing;
+    if(p.expiresAt<=Date.now()){clearPair();googleStatus('ログイン確認の有効期限が切れました。もう一度ログインしてください。');return;}
+    googleOperation(signal=>A.pairPoll(p,{signal}),result=>{
+      if(result.status==='authorized'){acceptSession(p.base,result);return}
+      if(result.status==='denied'){clearPair();googleStatus('Googleログインが許可されませんでした。もう一度ログインしてください。');return}
+      googleStatus('Googleの確認画面で端末コードを入力し、アプリに戻ってください。')
+    },e=>{
+      // An uncertain redemption is not replayed automatically.
+      clearPair();googleStatus(e.message+' 必要に応じてログインをやり直してください。');
+    });
+  }
+  $('googleStart').onclick=()=>{
+    let base;try{if(!window.isSecureContext)throw Error('GoogleログインにはHTTPSが必要です。');base=A.apiBase($('syncBase').value)}catch(e){googleStatus(e.message);return}
+    clearPair();clearReview();reviewed=null;
+    googleStatus('Googleログインの準備をしています…');
+    googleOperation(signal=>A.pairStart(base,{signal}),p=>{
+      if(p.expiresAt<=Date.now()){clearPair();googleStatus('ログイン確認の有効期限が切れました。');return}
+      pairing=p;$('googlePairPanel').hidden=false;$('googleVerificationCode').textContent=p.verificationCode;
+      $('googleOpen').href=p.authorizationUrl;
+      googleStatus('表示された確認コードを控え、「Googleログインを開く」をタップしてください。');
+      updateButtons();
+    },e=>{clearPair();googleStatus(e.message)});
+  };
+  // A visible user-initiated link opens an external tab. No popup, WebView, or automatic redirect.
+  $('googleOpen').addEventListener('click',e=>{
+    if(!pairing||pairing.expiresAt<=Date.now()){e.preventDefault();clearPair();googleStatus('ログイン確認の有効期限が切れました。');return}
+    autoPolling=true;schedulePoll(0);
+  });
+  $('googlePoll').onclick=pollPair;
+  $('googleCancel').onclick=()=>{clearPair();googleStatus('ログイン確認を取り消しました。')};
+  $('googleRevoke').onclick=()=>{
+    if(!session)return;
+    const current=session;
+    googleStatus('APIセッションを無効化しています…');
+    googleOperation(signal=>A.revokeSession(current,{signal}),()=>{
+      clearSession();clearReview();googleStatus('APIセッションを無効化しました。Googleアカウント自体からはログアウトしません。');
+    },e=>{
+      if(e.code==='auth'){clearSession();clearReview();googleStatus('APIセッションは既に無効です。')}
+      else googleStatus('セッションを無効化したことを確認できませんでした。再試行してください。');
+    });
+  };
   $('syncCatalog').onclick=()=>{
     let c;try{c=check()}catch(e){status(e.message);return}
     clearReview();status('作品データを取得しています…');

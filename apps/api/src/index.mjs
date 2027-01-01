@@ -1,4 +1,5 @@
 import { normalizeCatalog, normalizeCollection, LIMITS } from '../../../shared/contract.mjs';
+import {isOAuthBrowserRoute,googleBrowser,isPairRoute,googlePairRoute,authorizeSession} from './google-pairing.mjs';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder('utf-8',{fatal:true});
@@ -20,9 +21,10 @@ async function tokenEqual(a,b){
  for(let i=0;i<u.length;i++)difference|=u[i]^v[i];
  return difference===0;
 }
-async function authorize(request,env){
+async function authorize(request,env,now){
  const auth=request.headers.get('Authorization')??'';
- return auth.startsWith('Bearer ')&&await tokenEqual(auth.slice(7),env.ANICHAN_API_TOKEN);
+ if(auth.startsWith('Bearer ')&&await tokenEqual(auth.slice(7),env.ANICHAN_API_TOKEN))return true;
+ return authorizeSession(request,env,now());
 }
 const b64url=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 const encodeJson=x=>b64url(enc.encode(JSON.stringify(x)));
@@ -134,15 +136,17 @@ async function putCollection(request,env,origin){
 }
 export function createHandler({fetchImpl=fetch,now=Date.now,catalogImpl=catalog}={}){
  return async (request,env)=>{
+  const url=new URL(request.url);
+  if(isOAuthBrowserRoute(url.pathname))return googleBrowser(request,env,{fetchImpl,now});
   const origin=allowedOrigin(request,env);
   if(origin===null)return json({error:'origin_not_allowed'},403);
   if(request.method==='OPTIONS'){
    if(!origin)return json({error:'origin_required'},403);
-   return new Response(null,{status:204,headers:{'Cache-Control':'no-store','Vary':'Origin','Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, PUT, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type, Cache-Control','Access-Control-Max-Age':'600'}});
+   return new Response(null,{status:204,headers:{'Cache-Control':'no-store','Vary':'Origin','Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, PUT, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type, Cache-Control','Access-Control-Max-Age':'600'}});
   }
-  if(!await authorize(request,env))return json({error:'unauthorized'},401,origin);
   try {
-   const url=new URL(request.url);
+   if(isPairRoute(url.pathname))return await googlePairRoute(request,env,{now,json,origin});
+   if(!await authorize(request,env,now))return json({error:'unauthorized'},401,origin);
    if(url.search)return json({error:'query_not_supported'},400,origin);
    if(url.pathname==='/v1/catalog'&&request.method==='GET')return json(await catalogImpl(env,fetchImpl,now),200,origin);
    if(url.pathname==='/v1/collection'&&request.method==='GET')return json(await getCollection(env),200,origin);

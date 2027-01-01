@@ -66,23 +66,27 @@ test('409 has conflict code, failed/malformed responses never echo server conten
   await assert.rejects(()=>A.request(credentials,'catalog',{fetcher:async()=>{throw Error(token)}}),e=>e.code==='network'&&!e.message.includes(token));
 });
 function fakeUi(){
-  const ids=['syncBase','syncToken','syncStatus','syncReview','syncReviewTitle','syncReviewSummary','syncReviewData','syncReviewDetails','syncCatalog','syncCollection','syncPush','syncDisconnect','syncApply','syncCancel','dataDialog'];
-  const els=new Map(ids.map(id=>[id,{value:'',textContent:'',hidden:false,disabled:false,open:false,handlers:{},addEventListener(n,fn){this.handlers[n]=fn},scrollIntoView(){}}]));
-  let state=S.collection(c0),works=S.works([row]),remote=S.collection({favorites:[key]}),revision=4,conflict=false,calls=[];
+  const ids=['syncBase','syncToken','syncStatus','syncReview','syncReviewTitle','syncReviewSummary','syncReviewData','syncReviewDetails','syncCatalog','syncCollection','syncPush','syncDisconnect','syncApply','syncCancel','dataDialog','googleStart','googleRevoke','googleStatus','googlePairPanel','googleVerificationCode','googleOpen','googlePoll','googleCancel'];
+  const els=new Map(ids.map(id=>[id,{value:'',textContent:'',hidden:false,disabled:false,open:false,handlers:{},addEventListener(n,fn){this.handlers[n]=fn},removeAttribute(n){delete this[n]},scrollIntoView(){}}]));
+  let state=S.collection(c0),works=S.works([row]),remote=S.collection({favorites:[key]}),revision=4,conflict=false,calls=[],pollStatus='pending';
   const L={snapshot:()=>({works:S.works(works),collection:S.collection(state)}),applyCatalog:w=>{works=S.works(w);return true},applyCollection:c=>{state=S.collection(c);return true}};
-  const mock={...A,request:async(c,kind,opts)=>{
-    calls.push({kind,method:opts.method,revision:opts.revision});
+  const mock={...A,
+    pairStart:async base=>{calls.push({kind:'pair'});return {...pairData(base),base}},
+    pairPoll:async p=>{calls.push({kind:'poll'});return {status:pollStatus,expiresAt:Date.now()+60_000,...(pollStatus==='authorized'?{token:sessionToken}:{})}},
+    revokeSession:async c=>{calls.push({kind:'revoke',auth:c.token});return true},
+    request:async(c,kind,opts)=>{
+    calls.push({kind,method:opts.method,revision:opts.revision,auth:c.token});
     if(kind==='catalog')return {version:1,works:S.works([{key,title:'改題'}])};
     if(opts.method==='PUT'){if(conflict){const e=Error('競合');e.code='conflict';throw e}remote=S.collection(opts.collection);revision++}
     return {version:1,collection:S.collection(remote),revision};
   }};
   vm.runInNewContext(fs.readFileSync(new URL('../src/sync-ui.js',import.meta.url),'utf8'),{
     window:{AniStorage:S,AniSync:mock,aniSyncLocal:L,isSecureContext:true},document:{getElementById:id=>els.get(id)},
-    AbortController,setTimeout,clearTimeout
+    AbortController,setTimeout:(fn,ms)=>{const timer=setTimeout(fn,ms);timer.unref();return timer},clearTimeout
   });
   const e=id=>els.get(id),click=async id=>{assert.equal(e(id).disabled,false,id+' disabled');e(id).onclick();await new Promise(setImmediate)};
   e('syncBase').value=credentials.base;e('syncToken').value=token;e('syncBase').handlers.input();
-  return {e,click,calls,state:()=>state,works:()=>works,setConflict:()=>{conflict=true},setState:c=>{state=S.collection(c)}};
+  return {e,click,calls,state:()=>state,works:()=>works,setConflict:()=>{conflict=true},setState:c=>{state=S.collection(c)},setPollStatus:s=>{pollStatus=s}};
 }
 test('UI never syncs automatically; previews local merge before enable push, then confirms send',async()=>{
   const f=fakeUi();assert.equal(f.calls.length,0);assert.equal(f.e('syncPush').disabled,true);
@@ -102,4 +106,73 @@ test('UI detects local edits after confirmation preview and conflicts lock push 
   await f.click('syncCollection');assert.equal(f.e('syncPush').disabled,true);await f.click('syncApply');assert.equal(f.e('syncPush').disabled,false);
   f.e('syncToken').value=token+'z';f.e('syncToken').handlers.input();assert.equal(f.e('syncPush').disabled,true);
   await f.click('syncDisconnect');assert.equal(f.e('syncToken').value,'');assert.equal(f.e('syncBase').value,'');
+});
+const sessionToken='t'.repeat(43);
+function pairData(base){
+  const pairId='p'.repeat(43),deviceCode='d'.repeat(43),verificationCode='ABCDEFGH';
+  const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  u.search=new URLSearchParams({client_id:'test-owner.apps.googleusercontent.com',redirect_uri:base+'/v1/auth/google/callback',scope:'openid email',response_type:'code',state:'s'.repeat(43),code_challenge:'c'.repeat(43),code_challenge_method:'S256',access_type:'online',include_granted_scopes:'false',prompt:'select_account'}).toString();
+  return {version:1,pairId,deviceCode,verificationCode,authorizationUrl:u.href,expiresAt:Date.now()+300_000,pollIntervalSeconds:2};
+}
+test('Google pair starts without bearer; validates exact external Google URL, root callback, identity scope and secret isolation',async()=>{
+  const base='https://private.example.test';
+  const p=await A.pairStart(base,{fetcher:async(url,opts)=>{
+    assert.equal(url,base+'/v1/auth/pair');assert.equal(opts.method,'POST');assert.equal(opts.headers.Authorization,undefined);assert.equal(opts.body,undefined);
+    assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-store');
+    return json(pairData(base));
+  }});
+  assert.equal(p.base,base);assert.match(p.deviceCode,/^[A-Za-z0-9_-]{43}$/);assert.equal(p.verificationCode,'ABCDEFGH');assert.ok(!p.authorizationUrl.includes(p.deviceCode)&&!p.authorizationUrl.includes(p.verificationCode));
+  for(const alter of [
+    x=>x.authorizationUrl.replace('accounts.google.com','accounts.google.com.evil.test'),
+    x=>x.authorizationUrl.replace(encodeURIComponent(base+'/v1/auth/google/callback'),encodeURIComponent('https://evil.test/v1/auth/google/callback')),
+    x=>x.authorizationUrl.replace('openid+email','openid+email+drive'),
+    x=>x.authorizationUrl+'&extra='+x.deviceCode,
+    x=>x.authorizationUrl+'&extra='+x.verificationCode,
+    x=>x.authorizationUrl+'&state='+'Z'.repeat(43)
+  ])await assert.rejects(()=>A.pairStart(base,{fetcher:async()=>{const p=pairData(base);return json({...p,authorizationUrl:alter(p)})}}));
+});
+test('Google polling sends only pair proof in POST body; one-time bearer validated and revocation header-only',async()=>{
+  const base='https://private.example.test',p={...pairData(base),base};
+  const pending=await A.pairPoll(p,{fetcher:async(url,opts)=>{
+    assert.equal(url,base+'/v1/auth/poll');assert.equal(opts.headers.Authorization,undefined);
+    assert.deepEqual(JSON.parse(opts.body),{version:1,pairId:p.pairId,deviceCode:p.deviceCode});
+    assert.ok(!url.includes(p.deviceCode)&&!opts.body.includes(p.verificationCode));
+    return json({version:1,status:'pending',expiresAt:p.expiresAt});
+  }});
+  assert.equal(pending.status,'pending');
+  const grant=await A.pairPoll(p,{fetcher:async()=>json({version:1,status:'authorized',token:sessionToken,expiresAt:Date.now()+86_400_000})});
+  assert.equal(grant.token,sessionToken);
+  await assert.rejects(()=>A.pairPoll(p,{fetcher:async()=>json({version:1,status:'authorized',token:'bad',expiresAt:Date.now()+60_000})}));
+  await assert.rejects(()=>A.pairPoll(p,{fetcher:async()=>json({error:'expired',deviceCode:p.deviceCode},410)}),e=>e.code==='expired'&&!e.message.includes(p.deviceCode));
+  assert.equal(await A.revokeSession({base,token:sessionToken},{fetcher:async(url,opts)=>{
+    assert.equal(url,base+'/v1/auth/revoke');assert.equal(opts.headers.Authorization,'Bearer '+sessionToken);assert.equal(opts.body,undefined);
+    return json({version:1,revoked:true});
+  }}),true);
+});
+test('Google UI shows only verification code and explicit external link; auto-merges catalog, retains collection, CAS stays locked, revokes',async()=>{
+  const f=fakeUi();
+  f.setState({favorites:[key],history:[{title:'既存視聴',provider:'manual'}]});
+  f.e('syncToken').value='';f.e('syncToken').handlers.input();
+  await f.click('googleStart');
+  assert.equal(f.e('googleVerificationCode').textContent,'ABCDEFGH');
+  assert.equal(f.e('googlePairPanel').hidden,false);
+  assert.equal(f.e('googleOpen').href.startsWith('https://accounts.google.com/o/oauth2/v2/auth?'),true);
+  assert.equal(f.calls.length,1);assert.equal(f.calls[0].kind,'pair');assert.equal(f.e('syncPush').disabled,true);
+  await f.click('googlePoll');assert.ok(f.e('googleStatus').textContent.includes('確認画面'));
+  f.setPollStatus('authorized');await f.click('googlePoll');await new Promise(setImmediate);
+  assert.equal(f.e('googlePairPanel').hidden,true);assert.equal(f.e('googleVerificationCode').textContent,'');assert.equal(f.e('googleOpen').href,undefined);
+  assert.equal(f.calls.at(-1).kind,'catalog');assert.equal(f.calls.at(-1).auth,sessionToken);
+  assert.equal(f.works()[0].title,'改題');assert.equal(f.works()[0].pv,'FKMTWu5Lzok');
+  assert.deepEqual(f.state().favorites,[key]);assert.equal(f.state().history[0].title,'既存視聴');
+  assert.equal(f.e('syncPush').disabled,true);assert.equal(f.e('syncToken').value,'');
+  for(const id of ['syncStatus','googleStatus','syncReviewData','syncReviewSummary'])assert.ok(!f.e(id).textContent.includes(sessionToken));
+  await f.click('googleRevoke');assert.equal(f.calls.at(-1).kind,'revoke');assert.equal(f.e('googleRevoke').hidden,true);assert.equal(f.e('syncPush').disabled,true);
+});
+test('Google UI cancellation and denied login discard pairing and never fetch catalog',async()=>{
+  const f=fakeUi();f.e('syncToken').value='';f.e('syncToken').handlers.input();
+  await f.click('googleStart');await f.click('googleCancel');assert.equal(f.e('googlePairPanel').hidden,true);assert.equal(f.e('googleOpen').href,undefined);
+  assert.ok(!f.calls.some(c=>c.kind==='catalog'));
+  await f.click('googleStart');f.setPollStatus('denied');await f.click('googlePoll');
+  assert.equal(f.e('googlePairPanel').hidden,true);assert.equal(f.e('googleRevoke').hidden,true);
+  assert.ok(!f.calls.some(c=>c.kind==='catalog'));
 });

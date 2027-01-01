@@ -12,3 +12,13 @@ SHEETS_SPREADSHEET_ID = "REPLACE_WITH_OWN_SHEET_ID"
 binding = "DB"
 database_name = "anichan-private"
 database_id = "REPLACE_WITH_OWN_DATABASE_ID"
+
+# Optional Google web OAuth (set via Worker secrets/private vars):
+# GOOGLE_OAUTH_CLIENT_ID
+# GOOGLE_OAUTH_CLIENT_SECRET
+# GOOGLE_OAUTH_ALLOWED_EMAILS
+# GOOGLE_OAUTH_REDIRECT_URI
+# Apply migrations/0002_google_pairing.sql to existing D1 databases.
+
+[observability]
+enabled = false
