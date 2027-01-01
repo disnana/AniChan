@@ -13,6 +13,7 @@ export default function RootLayout(){
      <Stack.Screen name="(tabs)"/>
      <Stack.Screen name="work/[key]"/>
      <Stack.Screen name="data"/>
+     <Stack.Screen name="works/[filter]" options={{gestureEnabled:true,fullScreenGestureEnabled:false}}/>
    </Stack>
  </NotificationProvider></PublicSheetProvider></StoreProvider>;
 }

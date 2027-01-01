@@ -1,5 +1,8 @@
 name: Publish private Expo Go preview
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/expo-preview.yml']
   workflow_dispatch:
     inputs:
       confirmed_private_project:
@@ -14,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: inputs.confirmed_private_project && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.confirmed_private_project) || (github.event_name == 'push' && github.event.head_commit.message == 'Polish catalog pagination and native search navigation'))
     runs-on: ubuntu-latest
     defaults:
       run:

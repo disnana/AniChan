@@ -5,14 +5,18 @@ import {router,useLocalSearchParams} from 'expo-router';
 import {useStore} from '../../src/store';
 import {Page,Button,Body,Label,Pill,openURL,usePalette,Empty,Field} from '../../src/ui';
 import {thumbnail,setFavorite,toggleCategory,mergeHistory,type Provider,providers,reminderChoices} from '../../src/model';
-import {Artwork,portraitArt} from '../../src/Artwork';
+import {Artwork,artIntrinsic} from '../../src/Artwork';
+import {ratioClass} from '../../src/artwork-ratio';
 import {Icon} from '../../src/Icon';
 import Player from '../../src/Player';
 export default function Detail(){
  const {key}=useLocalSearchParams<{key:string}>(),{snapshot,collection,loaded}=useStore(),p=usePalette();
  const w=snapshot.works.find(v=>v.key===key);
+ const [actualArt,setActualArt]=useState<{key:string;ratio:number}|null>(null);
  const [play,setPlay]=useState(false),[broken,setBroken]=useState(false),[episode,setEpisode]=useState(''),[provider,setProvider]=useState<Provider>('manual');
  if(!w)return <Page><Button label="閉じる" onPress={()=>router.back()}/><Empty title="作品が見つかりません" subtitle="一覧に戻ってください。"/></Page>;
+ const portrait=ratioClass(actualArt?.key===w.key?actualArt.ratio:artIntrinsic(w))==='portrait';
+ const updateArt=(ratio:number)=>setActualArt(old=>old?.key===w.key&&old.ratio===ratio?old:{key:w.key,ratio});
  const c=snapshot.collection,fav=c.favorites.includes(w.key),poster=thumbnail(w.pv);
  const title=<View style={{flex:1,minWidth:0,gap:5}}><Text style={{color:p.sub,fontWeight:'600',fontSize:12}}>{w.season} · {w.type}</Text><Text style={{fontWeight:'700',fontSize:20,lineHeight:28,color:p.text}}>{w.title}</Text><Text style={{color:p.sub,fontSize:13,lineHeight:18}}>{w.genre||'ジャンル未確認'}</Text></View>;
  function modify(fn:Parameters<typeof collection>[0]){try{collection(fn)}catch(e){Alert.alert('保存できません',(e as Error).message)}}
@@ -25,7 +29,7 @@ export default function Detail(){
   <Pressable accessibilityRole="button" accessibilityLabel={fav?'お気に入りから外す':'お気に入りに追加'} accessibilityState={{selected:fav,disabled:!loaded}} disabled={!loaded} onPress={()=>modify(c=>setFavorite(c,w.key,!fav))} hitSlop={6} style={{width:36,height:36,borderRadius:18,backgroundColor:p.surface2,alignItems:'center',justifyContent:'center'}}><Text style={{color:fav?p.accent:p.text,fontSize:22,lineHeight:26}}>{fav?'♥':'♡'}</Text></Pressable>
  </View>
  <ScrollView contentContainerStyle={{paddingHorizontal:16,paddingBottom:40,gap:16,maxWidth:760,width:'100%',alignSelf:'center'}}>
- {!!w.image&&(!portraitArt(w)?<View style={{gap:9}}><Artwork work={w} radius={5}/>{title}</View>:<View style={{flexDirection:'row',alignItems:'center',gap:15}}><Artwork work={w} style={{width:120}}/>{title}</View>)}
+ {!!w.image&&(!portrait?<View style={{gap:9}}><Artwork work={w} mode="intrinsic" radius={5} onIntrinsicRatio={updateArt}/>{title}</View>:<View style={{flexDirection:'row',alignItems:'center',gap:15}}><Artwork work={w} mode="intrinsic" style={{width:120}} onIntrinsicRatio={updateArt}/>{title}</View>)}
  {!w.image&&<>{w.pv&&poster&&!broken&&!play&&<Pressable accessibilityRole="button" accessibilityLabel="公式PVプレイヤーを開く" onPress={()=>setPlay(true)} style={{borderRadius:5,overflow:'hidden'}}><Image source={{uri:poster}} contentFit="contain" cachePolicy="memory-disk" style={{width:'100%',aspectRatio:16/9,backgroundColor:'#17181D'}} onError={()=>setBroken(true)}/><View style={{position:'absolute',top:0,bottom:0,left:0,right:0,alignItems:'center',justifyContent:'center'}}><View style={{width:46,height:46,borderRadius:23,alignItems:'center',justifyContent:'center',backgroundColor:'#000B'}}><Text style={{color:'#FFF',fontWeight:'700',fontSize:20}}>▶</Text></View></View></Pressable>}{play&&w.pv&&<View style={{borderRadius:5,overflow:'hidden'}}><Player id={w.pv}/></View>}{title}</>}
  <View style={{gap:6}}>
   <Text style={{color:p.sub,fontSize:12}}>DMM TV · <Text style={{color:w.status.includes('見放題')?p.green:p.text,fontWeight:'700'}}>{w.status||'未確認'}</Text></Text>

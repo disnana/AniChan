@@ -4,7 +4,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {router} from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import {type Work,workImage,safeUrl} from './model';
-import {Artwork,portraitArt} from './Artwork';
+import {Artwork,portraitArt,artClass} from './Artwork';
 import {FavoriteToggle} from './FavoriteToggle';
 import {Icon} from './Icon';
 export function usePalette(){
@@ -42,12 +42,12 @@ export async function openURL(url:string){
 export function WorkCard({work,favorite=false,variant='poster'}:{work:Work;favorite?:boolean;variant?:'poster'|'compact'|'update'}){
  const p=usePalette(),src=workImage(work);
  if(variant!=='poster')return <View style={{flexDirection:'row',alignItems:'center',gap:4,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:p.line}}><Pressable accessibilityRole="button" accessibilityLabel={work.title+'の詳細'} onPress={()=>router.push({pathname:'/work/[key]',params:{key:work.key}})} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:10,paddingVertical:9,flex:1,minWidth:0,opacity:pressed?.72:1})}>
- <View style={{width:122,height:portraitArt(work)?104:work.imageAspect==='square'?90:69,alignItems:'center',justifyContent:'center'}}><Artwork work={work} style={{width:portraitArt(work)?69:work.imageAspect==='square'?90:122}}/></View>
+ <Artwork work={work} style={{width:portraitArt(work)?69:artClass(work)==='square'?88:122}}/>
  <View style={{flex:1,minWidth:0,gap:5}}><Text numberOfLines={2} style={{color:p.text,fontSize:15,fontWeight:'700',lineHeight:20}}>{work.title}</Text><Text numberOfLines={1} style={{color:p.sub,fontSize:12}}>{variant==='update'?(work.updated?'確認日 '+work.updated:'確認日未設定'):(work.air||'放送時期未発表')}</Text><Text numberOfLines={1} style={{color:work.status.includes('見放題')?p.green:p.sub,fontWeight:'600',fontSize:12}}>{favorite?'♥  ':''}{work.link?'DMM TV · ':''}{work.status||'配信未確認'}</Text></View>
  </Pressable><FavoriteToggle workKey={work.key} title={work.title} favorite={favorite} color={favorite?p.accent:p.sub} backgroundColor={p.surface2}/></View>;
 
  return <Pressable accessibilityRole="button" accessibilityLabel={work.title+'の詳細'} onPress={()=>router.push({pathname:'/work/[key]',params:{key:work.key}})} style={({pressed})=>[styles.card,{backgroundColor:p.surface,borderColor:p.line,opacity:pressed?.83:1}]} >
-   {src?<Artwork work={work} style={{maxHeight:240}} radius={0}/>:<View style={{height:64,backgroundColor:p.surface2,justifyContent:'center',alignItems:'center'}}><Text style={{color:p.sub,fontSize:20}}>◇</Text></View>}
+   <Artwork work={work} style={{width:'100%',maxWidth:artClass(work)==='portrait'?160:artClass(work)==='square'?240:426,alignSelf:'center'}} radius={0}/>
    <View style={{padding:14,gap:8}}><View style={{flexDirection:'row',alignItems:'center',gap:7,flexWrap:'wrap'}}><Text style={{color:p.accent,fontWeight:'700',fontSize:12}}>{work.season}アニメ</Text>{favorite&&<Text style={{color:p.accent}}>♥</Text>}<Text style={{color:p.sub,fontSize:12,marginLeft:'auto'}}>{work.type}</Text></View>
    <Text style={{color:p.text,fontSize:17,fontWeight:'700',lineHeight:24}} numberOfLines={3}>{work.title}</Text>
    <Text style={{color:p.sub,fontSize:12}} numberOfLines={2}>{work.air||'放送時期未発表'}</Text>
