@@ -9,7 +9,7 @@
 1. [Expo Dashboard](https://expo.dev/) に、マネーちゃんを使っているアカウントでログインします。
 2. AniChan専用のプロジェクトを作成し、slugを `anichan`、アカウントを自分の既存アカウントにします。マネーちゃんのプロジェクトIDを再利用しないでください。利用者の範囲を本人に限定できることを確認します。
 3. プロジェクトのProject ID（UUID）と所有アカウント名を確認。
-4. [AniChanのActions variables](https://github.com/disnana/AniChan/settings/variables/actions) に `EXPO_PROJECT_ID` と `EXPO_OWNER` の2つを登録。
+4. [AniChanのActions variables](https://github.com/disnana/AniChan/settings/variables/actions) に `EXPO_PROJECT_ID` を登録。現在の専用プロジェクト所有者は配信時に `disnanas-team` と確認できたため、配信ワークフローにその値を設定済みです。ローカル開発や別の所有者のフォークでは環境変数 `EXPO_OWNER` に正しい所有者slugを指定できます。
 5. 同じExpoアカウントのアクセストークンを用意し、[AniChanのActions secrets](https://github.com/disnana/AniChan/settings/secrets/actions) に `EXPO_TOKEN` を登録。トークンはこの欄以外に貼らない。可能ならAniChan管理専用の権限に限定し、不要になったら失効。
 6. Expo Updateの `preview` channelを専用プロジェクトに設定します。
 7. [Actions](https://github.com/disnana/AniChan/actions) から **Publish private Expo Go preview** を開く。本人限定のプロジェクトであることを確認して入力欄にチェックし、mainでRun workflow。成功を確認します。
