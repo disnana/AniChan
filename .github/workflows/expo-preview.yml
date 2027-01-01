@@ -18,13 +18,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.confirmed_private_project) || (github.event_name == 'push' && github.event.head_commit.message == 'Publish AniChan Expo Go initial preview'))
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.confirmed_private_project) || (github.event_name == 'push' && github.event.head_commit.message == 'Retry AniChan Expo Go initial preview with verified team'))
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/mobile
     env:
-      EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+      EXPO_OWNER: disnanas-team # Verified owner of the AniChan project
       EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
       CI: '1'
     steps:
