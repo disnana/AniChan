@@ -132,5 +132,10 @@
     try{if(commit({...state,history:S.mergeHistory(state.history,historyPending)})){invalidateHistory();el('historyResult').textContent='視聴履歴に追加しました';rerender()}}
     catch(e){el('historyResult').textContent='取り込み不可：'+e.message}
   };
+  window.aniSyncLocal=Object.freeze({
+    snapshot:()=>({works:S.works(data),collection:S.collection(state)}),
+    applyCatalog:works=>{const ok=commit(state,works);if(ok)rerender();return ok},
+    applyCollection:collection=>{const ok=commit(collection);if(ok)rerender();return ok}
+  });
   rerender();
 })();

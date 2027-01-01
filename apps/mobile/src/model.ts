@@ -5,6 +5,7 @@ export interface Work {
 }
 export const providers = ['DMM TV','ABEMA','Prime Video','manual'] as const;
 export type Provider = typeof providers[number];
+export const reminderChoices=['通知なし','1週間前','前日','配信開始'] as const;
 export interface HistoryEntry { workKey?: string; title: string; provider: Provider; episode?: string; viewedAt?: string }
 export interface Collection {
   favorites: string[]; categories: string[]; assignments: Record<string,string[]>;
@@ -39,7 +40,7 @@ const arr=(v:unknown, max=MAX_RECORDS):unknown[]=> {
 const obj=(v:unknown):Record<string,unknown>=>{if(!isObj(v))throw Error('JSONオブジェクトが必要です');return v};
 const unique=<T>(v:T[])=>[...new Set(v)];
 const categoryName=(v:unknown)=> {
-  if(typeof v!=='string'||!v.trim()||v.trim().length>60||badKeys.has(v.trim()))throw Error('カテゴリ名は1〜60文字です');
+  if(typeof v!=='string'||!v.trim()||v.trim().length>40||badKeys.has(v.trim()))throw Error('カテゴリ名は1〜40文字です');
   return v.trim();
 };
 const key=(v:unknown)=> {if(!safeKey(v))throw Error('作品IDが不正です');return v};
@@ -53,9 +54,9 @@ export function parseWork(x:unknown):Work {
     ...((typeof o.pv==='string'&&/^[\w-]{11}$/.test(o.pv))?{pv:o.pv}:{})};
 }
 export function parseHistory(x:unknown):HistoryEntry {
-  const o=obj(x), title=txt(o.title,500), provider=o.provider;
+  const o=obj(x), title=txt(o.title,300), provider=o.provider;
   if(!title||typeof provider!=='string'||!providers.includes(provider as Provider))throw Error('視聴履歴のタイトル・配信元が不正です');
-  const viewedAt=txt(o.viewedAt,80), episode=txt(o.episode,160);
+  const viewedAt=txt(o.viewedAt,64), episode=txt(o.episode,100);
   return {title,provider:provider as Provider,...(o.workKey!==undefined?{workKey:key(o.workKey)}:{}),...(episode?{episode}:{}),...(viewedAt?{viewedAt}:{})};
 }
 function normalizeCollection(x:unknown):Collection {

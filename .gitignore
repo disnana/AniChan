@@ -18,3 +18,5 @@ credentials.json
 private/
 *.local.json
 .DS_Store
+apps/api/wrangler.toml
+apps/api/.wrangler/

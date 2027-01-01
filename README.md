@@ -6,6 +6,7 @@
 
 - `apps/web/` — PC・スマートフォン対応のWeb/PWA版。
 - `apps/mobile/` — Expo Goで動くReact Native版。
+- `apps/api/` — 本人認証付きのGoogle Sheets読み取り・D1コレクション同期API。
 - `shared/` — 両方のデータ形式・公開サンプル。
 - `docs/` — 配信・プライバシー・データ連携の方針。
 
@@ -14,7 +15,8 @@
 ## ローカル開発
 
 ```sh
-node --test tests/contract.test.mjs
+node --test tests/*.test.mjs
+npm --prefix apps/api test
 npm --prefix apps/web test
 npm --prefix apps/web run build
 npm --prefix apps/mobile ci
@@ -29,4 +31,4 @@ Web/PWA版は静的ファイルとしてホスティング。Expo Go版は専用
 
 ## データの取り込み
 
-データは端末内で管理し、JSONのバックアップと履歴インポートを利用します。外部の作品情報・配信プラットフォームはHTTPSの公式リンクを優先します。DMM/ABEMAのパスワードを入力する画面は設けません。Google Sheetsの同期は認証付き読み取りAPIを用意するまで未接続です。
+データは端末内で管理し、JSONのバックアップと履歴インポートを利用します。外部の作品情報・配信プラットフォームはHTTPSの公式リンクを優先します。DMM/ABEMAのパスワードを入力する画面は設けません。Google Sheetsの読み取りと個人コレクション同期用APIを実装済み。実際のWorker・D1・Sheets設定は未実施です。詳細は [同期API](apps/api/README.md) を参照。

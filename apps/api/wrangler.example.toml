@@ -1,0 +1,14 @@
+# Copy to an ignored local wrangler.toml after reading README. Never commit real configuration.
+name = "anichan-private-api"
+main = "src/index.mjs"
+compatibility_date = "2027-01-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGINS = "https://your-private-web-app.example"
+SHEETS_SPREADSHEET_ID = "REPLACE_WITH_OWN_SHEET_ID"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "anichan-private"
+database_id = "REPLACE_WITH_OWN_DATABASE_ID"

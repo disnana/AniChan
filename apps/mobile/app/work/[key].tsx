@@ -3,7 +3,7 @@ import {View,Text,ScrollView,Image,Pressable,Alert} from 'react-native';
 import {router,useLocalSearchParams} from 'expo-router';
 import {useStore} from '../../src/store';
 import {Page,Button,Section,Body,Label,Pill,openURL,usePalette,Empty,Field} from '../../src/ui';
-import {thumbnail,setFavorite,toggleCategory,mergeHistory,type Provider,providers} from '../../src/model';
+import {thumbnail,setFavorite,toggleCategory,mergeHistory,type Provider,providers,reminderChoices} from '../../src/model';
 import Player from '../../src/Player';
 export default function Detail(){
  const {key}=useLocalSearchParams<{key:string}>(),{snapshot,collection,loaded}=useStore(),p=usePalette();
@@ -22,6 +22,6 @@ export default function Detail(){
  {w.other.includes('Prime Video')&&<Button label="Prime Videoで探す" onPress={()=>void openURL('https://www.amazon.co.jp/s?k='+encodeURIComponent(w.title)+'&i=instant-video')}/>}
  {!!w.official&&<Button label="作品公式サイト" onPress={()=>void openURL(w.official)}/>}<Body muted>確認日: {w.updated||'未確認'}</Body></Section>
  <Section><Label>マイリストのカテゴリ</Label>{c.categories.length===0?<Body muted>マイリスト画面で新しいカテゴリを作れます。</Body>:<View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>{c.categories.map(n=><Pill key={n} label={n} selected={(c.assignments[w.key]||[]).includes(n)} onPress={()=>modify(x=>toggleCategory(x,w.key,n))}/>)}</View>}
- <Label>通知希望（端末内メモ）</Label><Field value={c.reminders[w.key]||''} onChangeText={s=>modify(x=>({...x,reminders:{...x.reminders,[w.key]:s.slice(0,80)}}))} placeholder="例：配信前日"/><Body muted>通知希望は保存するだけです。自動プッシュ通知は未接続です。</Body></Section>
+ <Label>通知希望（端末内メモ）</Label><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{reminderChoices.map(s=><Pill key={s} label={s} selected={(c.reminders[w.key]||'通知なし')===s} onPress={()=>modify(x=>({...x,reminders:{...x.reminders,[w.key]:s}}))}/>)}</View><Body muted>通知希望は保存するだけです。自動プッシュ通知は未接続です。</Body></Section>
  <Section><Label>視聴を記録する</Label><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{providers.map(v=><Pill key={v} label={v==='manual'?'手動':v} selected={provider===v} onPress={()=>setProvider(v)}/>)}</View><Field value={episode} onChangeText={setEpisode} placeholder="話数（任意）"/><Button label="視聴済みとして記録" primary disabled={!loaded} onPress={record}/></Section></ScrollView></Page>
 }
