@@ -28,6 +28,7 @@
     for(const [f,max] of Object.entries(fields))out[f]=str(w[f],max,f,f!=='title');
     out.link=https(out.link,'DMM TVリンク');
     out.official=https(out.official,'公式リンク');
+    if(w.image){const image=https(w.image,'公式画像URL'),u=new URL(image),h=u.hostname.toLowerCase();if(!h.includes('.')||h.endsWith('.local')||h.endsWith('.internal')||h.endsWith('.localhost')||/^\d+(?:\.\d+)*$/.test(h)||h.includes(':')||u.port)fail('画像URLは公開HTTPSのみです');out.image=image;if(w.imageSource)out.imageSource=https(w.imageSource,'画像出典');if(['portrait','landscape','square'].includes(w.imageAspect))out.imageAspect=w.imageAspect;}
     if(w.pv!=null&&w.pv!==''){
       if(typeof w.pv!=='string'||!/^[A-Za-z0-9_-]{11}$/.test(w.pv))fail('YouTube動画IDの形式が正しくありません');
       out.pv=w.pv;

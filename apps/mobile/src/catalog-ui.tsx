@@ -2,7 +2,9 @@ import React from 'react';
 import {View,Text,Pressable,ScrollView,FlatList,Image,StyleSheet,useWindowDimensions} from 'react-native';
 import {router} from 'expo-router';
 import type {Work} from './model';
-import {thumbnail} from './model';
+import {workImage} from './model';
+import {Artwork,portraitArt} from './Artwork';
+import {FavoriteToggle} from './FavoriteToggle';
 import {usePalette} from './ui';
 
 export function CategoryTabs({values,value,onChange}:{values:{id:string;label:string}[];value:string;onChange:(s:string)=>void}){
@@ -16,39 +18,41 @@ export function CategoryTabs({values,value,onChange}:{values:{id:string;label:st
 
 export function SectionHeading({title,count,onPress,actionLabel}:{title:string;count?:number;onPress?:()=>void;actionLabel?:string}){
  const p=usePalette();
- return <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,paddingHorizontal:16,marginBottom:11}}>
- <View style={{flex:1,flexDirection:'row',alignItems:'baseline',gap:8}}><Text style={{color:p.text,fontSize:19,fontWeight:'800'}} numberOfLines={1}>{title}</Text>{count!==undefined&&<Text style={{color:p.sub,fontSize:12}}>{count}件</Text>}</View>
+ return <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,paddingHorizontal:16,marginBottom:9}}>
+ <View style={{flex:1,flexDirection:'row',alignItems:'baseline',gap:8}}><Text style={{color:p.text,fontSize:17,fontWeight:'700'}} numberOfLines={1}>{title}</Text>{count!==undefined&&<Text style={{color:p.sub,fontSize:12}}>{count}件</Text>}</View>
  {onPress&&<Pressable accessibilityRole="button" accessibilityLabel={actionLabel||title+'をすべて見る'} onPress={onPress} hitSlop={8} style={{minHeight:28,justifyContent:'center'}}><Text style={{color:p.sub,fontSize:13,fontWeight:'600'}}>{actionLabel||'すべて'}  ›</Text></Pressable>}
  </View>
 }
-export function Cover({work,radius=7}:{work:Work;radius?:number}){
- const p=usePalette(),[failed,setFailed]=React.useState(false),src=thumbnail(work.pv);
- return <View style={{aspectRatio:16/9,backgroundColor:'#1C1C1E',borderRadius:radius,overflow:'hidden',alignItems:'center',justifyContent:'center'}}>
-  {src&&!failed?<Image source={{uri:src}} resizeMode="contain" style={{width:'100%',height:'100%'}} onError={()=>setFailed(true)}/>:<View style={{padding:8}}><Text style={{color:'#ADADB3',fontSize:12,textAlign:'center'}} numberOfLines={3}>{work.title}</Text></View>}
+export function Cover({work,radius=6}:{work:Work;radius?:number}){
+ return <Artwork work={work} radius={radius}/>;
+}
+export function ShelfCard({work,width,favorite}:{work:Work;width:number;favorite:boolean}){
+ const p=usePalette();
+ return <View style={{width,gap:5}}>
+  <Pressable accessibilityRole="button" accessibilityLabel={work.title+'の詳細'} onPress={()=>router.push({pathname:'/work/[key]',params:{key:work.key}})} style={({pressed})=>({gap:5,opacity:pressed?.72:1})}>
+   <Cover work={work}/>
+   <Text numberOfLines={2} style={{color:p.text,fontSize:13,fontWeight:'600',lineHeight:18}}>{work.title}</Text>
+   <Text numberOfLines={1} style={{color:work.status.includes('見放題')?p.green:p.sub,fontSize:11}}>{work.status||'配信未確認'}</Text>
+  </Pressable>
+  <View style={{position:'absolute',top:5,right:5}}><FavoriteToggle workKey={work.key} title={work.title} favorite={favorite}/></View>
  </View>
 }
-function ShelfCard({work,width,favorite}:{work:Work;width:number;favorite:boolean}){
- const p=usePalette();
- return <Pressable accessibilityRole="button" accessibilityLabel={work.title+'の詳細'} onPress={()=>router.push({pathname:'/work/[key]',params:{key:work.key}})} style={({pressed})=>({width,gap:5,opacity:pressed?.72:1})}>
-  <Cover work={work}/>
-  <Text numberOfLines={2} style={{color:p.text,fontSize:13,fontWeight:'600',lineHeight:18}}>{work.title}</Text>
-  <Text numberOfLines={1} style={{color:work.status.includes('見放題')?p.green:p.sub,fontSize:11}}>{favorite?'♥ ':''}{work.status||'配信未確認'}</Text>
- </Pressable>
-}
 export function Shelf({title,works,favorites,action,actionLabel}:{title:string;works:Work[];favorites:string[];action?:()=>void;actionLabel?:string}){
- const {width}=useWindowDimensions(),cardWidth=Math.max(148,Math.min(216,Math.floor((width-44)/2.03))),p=usePalette();
+ const {width}=useWindowDimensions(),landscapeWidth=Math.max(148,Math.min(216,Math.floor((width-44)/2.03))),posterWidth=Math.max(92,Math.min(140,Math.floor((width-48)/3.1)));
+ const [posters,other]=React.useMemo(()=>[works.filter(portraitArt),works.filter(w=>!portraitArt(w))],[works]);
+ const favoriteSet=React.useMemo(()=>new Set(favorites),[favorites]);
  if(!works.length)return null;
- return <View style={{gap:0,marginBottom:23}}>
+ return <View style={{marginBottom:20}}>
   <SectionHeading title={title} onPress={action} actionLabel={actionLabel}/>
-  <FlatList horizontal data={works} keyExtractor={w=>w.key} showsHorizontalScrollIndicator={false} style={{flexGrow:0}} initialNumToRender={5} maxToRenderPerBatch={7} contentContainerStyle={{gap:10,paddingHorizontal:16}} renderItem={({item})=><ShelfCard work={item} width={cardWidth} favorite={favorites.includes(item.key)}/>}/>
+  {[{items:posters,width:posterWidth},{items:other,width:landscapeWidth}].filter(g=>g.items.length>0).map((g,i)=><FlatList key={i} horizontal data={g.items} keyExtractor={w=>w.key} showsHorizontalScrollIndicator={false} style={{flexGrow:0,marginBottom:i===0&&posters.length&&other.length?12:0}} initialNumToRender={5} maxToRenderPerBatch={7} contentContainerStyle={{gap:10,paddingHorizontal:16}} renderItem={({item})=><ShelfCard work={item} width={g.width} favorite={favoriteSet.has(item.key)}/>}/>)}
  </View>
 }
 export function BrowseTiles({items,onSelect}:{items:{label:string;id:string;work?:Work;detail?:string}[];onSelect:(id:string)=>void}){
  const p=usePalette(),{width}=useWindowDimensions(),cols=width>=680?3:2;
  return <View style={{flexDirection:'row',flexWrap:'wrap',gap:9}}>
-  {items.map((x,i)=><Pressable key={x.id} accessibilityRole="button" accessibilityLabel={x.label+'を検索'} onPress={()=>onSelect(x.id)} style={({pressed})=>({width:cols===3?'31.8%':'48.5%',height:88,backgroundColor:p.surface2,borderRadius:8,overflow:'hidden',justifyContent:'flex-end',opacity:pressed?.75:1})}>
-   {x.work&&thumbnail(x.work.pv)&&<View style={StyleSheet.absoluteFill}><Image source={{uri:thumbnail(x.work.pv)}} style={{width:'100%',height:'100%',opacity:.35}} resizeMode="contain"/></View>}
-   <View style={{padding:10,backgroundColor:x.work?'#121212B5':'transparent'}}><Text numberOfLines={2} style={{color:x.work?'#FFF':p.text,fontSize:14,fontWeight:'800'}}>{x.label}</Text>{!!x.detail&&<Text style={{color:x.work?'#E0E0E0':p.sub,fontSize:10,marginTop:2}}>{x.detail}</Text>}</View>
+  {items.map(x=><Pressable key={x.id} accessibilityRole="button" accessibilityLabel={x.label+'を検索'} onPress={()=>onSelect(x.id)} style={({pressed})=>({width:cols===3?'31.8%':'48.5%',backgroundColor:p.surface2,borderRadius:8,overflow:'hidden',minHeight:58,justifyContent:'center',opacity:pressed?.75:1})}>
+   {!!x.work&&!!workImage(x.work)&&<Cover work={x.work} radius={0}/>}
+   <View style={{paddingHorizontal:11,paddingVertical:9,flexDirection:'row',alignItems:'center',gap:5}}><View style={{flex:1,minWidth:0}}><Text numberOfLines={2} style={{color:p.text,fontSize:13,fontWeight:'700'}}>{x.label}</Text>{!!x.detail&&<Text style={{color:p.sub,fontSize:11,marginTop:3}}>{x.detail}</Text>}</View><Text style={{color:p.sub,fontSize:18}}>›</Text></View>
   </Pressable>)}
  </View>
 }
@@ -58,8 +62,9 @@ export function MenuRow({title,detail,onPress,danger=false}:{title:string;detail
  </Pressable>
 }
 
-export function Highlights({works}:{works:Work[]}){
- const p=usePalette(),{width}=useWindowDimensions(),cardWidth=Math.max(250,Math.min(540,width-46));
- if(!works.length)return null;
- return <FlatList horizontal data={works.slice(0,5)} keyExtractor={w=>w.key} showsHorizontalScrollIndicator={false} style={{flexGrow:0,marginBottom:22}} contentContainerStyle={{paddingHorizontal:16,gap:10}} snapToInterval={cardWidth+10} decelerationRate="fast" renderItem={({item,index})=><Pressable accessibilityRole="button" accessibilityLabel={item.title+'の詳細'} onPress={()=>router.push({pathname:'/work/[key]',params:{key:item.key}})} style={({pressed})=>({width:cardWidth,opacity:pressed?.75:1})}><Cover work={item} radius={9}/><View style={{paddingTop:9,flexDirection:'row',gap:7,alignItems:'flex-start'}}><View style={{flex:1,minWidth:0,gap:2}}><Text numberOfLines={2} style={{color:p.text,fontSize:16,fontWeight:'800',lineHeight:22}}>{item.title}</Text><Text numberOfLines={1} style={{color:p.sub,fontSize:12}}>{item.air||'放送時期未発表'}</Text></View><Text style={{color:p.sub,fontSize:11,paddingTop:4}}>{index+1} / {Math.min(5,works.length)}</Text></View></Pressable>}/>
+export function Featured({work,favorite=false}:{work:Work;favorite?:boolean}){
+ const p=usePalette();
+ return <View style={{marginHorizontal:16,marginBottom:24,maxWidth:530,alignSelf:"stretch"}}><Pressable accessibilityRole="button" accessibilityLabel={work.title+'の詳細'} onPress={()=>router.push({pathname:'/work/[key]',params:{key:work.key}})} style={({pressed})=>({opacity:pressed?.75:1})}>
+  {portraitArt(work)?<View style={{flexDirection:'row',alignItems:'center',gap:15,paddingVertical:2}}><Artwork work={work} style={{width:124}}/><View style={{flex:1,minWidth:0,gap:7}}><Text style={{color:p.sub,fontSize:11,fontWeight:'600'}}>{work.season||'放送時期未発表'} · {work.type}</Text><Text numberOfLines={4} style={{color:p.text,fontSize:19,fontWeight:'700',lineHeight:26}}>{work.title}</Text><Text numberOfLines={2} style={{color:p.sub,fontSize:12,lineHeight:18}}>{work.air||work.status||'放送時期未発表'}</Text><Text style={{color:p.accent,fontSize:13,fontWeight:'600'}}>作品情報　›</Text></View></View>:<><Cover work={work} radius={6}/><View style={{paddingTop:9,gap:4}}><Text style={{color:p.sub,fontSize:11,fontWeight:'600'}}>{work.image?'作品情報':'公式PV'} · {work.season||'放送時期未発表'}</Text><Text numberOfLines={2} style={{color:p.text,fontSize:17,fontWeight:'700',lineHeight:23}}>{work.title}</Text><Text numberOfLines={1} style={{color:p.sub,fontSize:12}}>{work.air||work.status||'放送時期未発表'}</Text></View></>}
+ </Pressable><View style={{position:'absolute',top:6,left:portraitArt(work)?84:undefined,right:portraitArt(work)?undefined:6}}><FavoriteToggle workKey={work.key} title={work.title} favorite={favorite}/></View></View>
 }

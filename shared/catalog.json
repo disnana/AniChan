@@ -13,7 +13,10 @@
     "official": "https://arafo-kenja.com/onair/",
     "updated": "2027-01-01",
     "pv": "FKMTWu5Lzok",
-    "key": "work-7959d117109adc24"
+    "key": "work-7959d117109adc24",
+    "image": "https://arafo-kenja.com/core_sys/images/main/home/kv02.webp",
+    "imageSource": "https://arafo-kenja.com/",
+    "imageAspect": "portrait"
   },
   {
     "id": 2,
@@ -29,7 +32,10 @@
     "official": "https://gachanime.jp/onair/",
     "updated": "2027-01-01",
     "pv": "5mxvOqtVwzs",
-    "key": "work-5113782544508188"
+    "key": "work-5113782544508188",
+    "image": "https://gachanime.jp/wordpress/wp-content/themes/gacha_nakama_0630/assets/images/mv/mv.webp",
+    "imageSource": "https://gachanime.jp/",
+    "imageAspect": "portrait"
   },
   {
     "id": 3,
@@ -45,6 +51,9 @@
     "official": "https://www.shinnoseijo-anime.com/onair/",
     "updated": "2027-01-01",
     "pv": "ohwH_V7nhqE",
-    "key": "work-e83fbc63e4ca6b62"
+    "key": "work-e83fbc63e4ca6b62",
+    "image": "https://www.shinnoseijo-anime.com/assets/img/top/visual_1.avif",
+    "imageSource": "https://www.shinnoseijo-anime.com/",
+    "imageAspect": "portrait"
   }
 ]

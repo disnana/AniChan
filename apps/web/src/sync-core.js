@@ -123,7 +123,7 @@
   }
   function mergeCatalog(local,remote){
     const known=new Map(S.works(local).map(w=>[w.key,w]));
-    const incoming=S.works(remote).map(w=>!w.pv&&known.get(w.key)?.pv?{...w,pv:known.get(w.key).pv}:w);
+    const incoming=S.works(remote).map(w=>{const old=known.get(w.key);return {...w,...(!w.pv&&old?.pv?{pv:old.pv}:{}),...(!w.image&&old?.image?{image:old.image,imageSource:old.imageSource,imageAspect:old.imageAspect}:{})}});
     return S.mergeWorks([...known.values()],incoming);
   }
   function counts(c){

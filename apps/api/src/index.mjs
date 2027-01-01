@@ -76,8 +76,8 @@ export async function mapSheetRows(rows){
   const link=validLink(value(row,'DMM公式リンク'));
   const dmm=value(row,'DMM TV 配信日時・視聴条件')||value(row,'DMM TV配信日時・視聴条件');
   let key=value(row,'作品ID')||await deterministicKey(title);
-  const pv=pvId(value(row,'公式PV'));
-  results.push({id:results.length+1,key,title,season:value(row,'放送時期').replace(/^\d{4}年/,''),type:value(row,'種別'),status:statusFrom(dmm,link),air:value(row,'放送開始（JST）'),dmm,link,other:value(row,'その他の配信先'),genre:value(row,'ジャンル'),official:validLink(value(row,'作品公式')),updated:value(row,'確認日'),...(pv?{pv}:{})});
+  const pv=pvId(value(row,'公式PV')),image=validLink(value(row,'公式画像URL')),imageSource=validLink(value(row,'公式画像出典')),imageAspect=value(row,'公式画像比率');
+  results.push({id:results.length+1,key,title,season:value(row,'放送時期').replace(/^\d{4}年/,''),type:value(row,'種別'),status:statusFrom(dmm,link),air:value(row,'放送開始（JST）'),dmm,link,other:value(row,'その他の配信先'),genre:value(row,'ジャンル'),official:validLink(value(row,'作品公式')),updated:value(row,'確認日'),...(pv?{pv}:{}),...(image?{image,...(imageSource?{imageSource}:{}),...(['portrait','landscape','square'].includes(imageAspect)?{imageAspect}:{})}:{})});
  }
  return normalizeCatalog(results);
 }
@@ -85,7 +85,7 @@ async function catalog(env,fetchImpl,now){
  const id=env.SHEETS_SPREADSHEET_ID??'';
  if(!/^[A-Za-z0-9_-]{20,100}$/.test(id))throw Error('Sheet ID invalid');
  const token=await googleToken(env,fetchImpl,now);
- const range=encodeURIComponent("'作品一覧'!A1:P3001");
+ const range=encodeURIComponent("'作品一覧'!A1:Q3001");
  const url='https://sheets.googleapis.com/v4/spreadsheets/'+id+'/values/'+range+'?valueRenderOption=FORMATTED_VALUE';
  const result=await fetchImpl(url,{headers:{Authorization:'Bearer '+token},redirect:'error'});
  if(!result.ok)throw Error('Google Sheets unavailable');

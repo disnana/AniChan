@@ -82,3 +82,5 @@ dialog{max-height:calc(100dvh - 24px)}
 /* Official PV artwork: preserve the full 16:9 image on every screen. */
 .card .card-visual,.card:has(.card-visual:not([hidden])) .card-visual{height:auto;width:auto;aspect-ratio:16/9;min-height:0;max-height:none;background:#121212}
 .card:has(.card-visual:not([hidden])) .card-visual img,.card .card-visual img,.pv-link img,.pv-play img{object-fit:contain;object-position:center}
+
+.card:has(.card-visual.official-art.portrait) .card-visual.official-art.portrait{aspect-ratio:2/3;max-height:320px;width:auto;}

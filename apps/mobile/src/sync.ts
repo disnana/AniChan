@@ -60,7 +60,7 @@ export async function getCatalog(conn:Connection,fetcher:ApiFetcher=fetch):Promi
 }
 export function mergeCatalog(current:Snapshot,works:Work[]):Snapshot {
   const m=new Map(current.works.map(w=>[w.key,w]));
-  const remote=works.map(w=>{const old=m.get(w.key);return {...w,...(!w.pv&&old?.pv?{pv:old.pv}:{})}});
+  const remote=works.map(w=>{const old=m.get(w.key);return {...w,...(!w.pv&&old?.pv?{pv:old.pv}:{}),...(!w.image&&old?.image?{image:old.image,imageSource:old.imageSource,imageAspect:old.imageAspect}:{})}});
   return mergeBackup(current,{version:1,works:remote,collection:empty()});
 }
 function remote(x:Record<string,unknown>):RemoteCollection {

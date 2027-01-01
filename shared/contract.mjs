@@ -23,6 +23,12 @@ function url(x) {
   if(u.protocol!=="https:" || u.username || u.password) fail("HTTPS URL required");
   return u.href;
 }
+function artworkUrl(x) {
+ const safe=url(x);if(!safe)return '';
+ const u=new URL(safe),h=u.hostname.toLowerCase();
+ if(!h.includes('.')||h.endsWith('.local')||h.endsWith('.internal')||h.endsWith('.localhost')||/^\d+(?:\.\d+)*$/.test(h)||h.includes(':')||u.port)fail('Public HTTPS artwork URL required');
+ return safe;
+}
 function arr(x, name, max) {
   if(!Array.isArray(x)||x.length>max) fail(name+" must be a bounded array");
   return x;
@@ -33,7 +39,8 @@ export function normalizeCatalog(items) {
     if(!isRecord(x)) fail("Invalid work");
     const k=key(x.key); if(keys.has(k)) fail("Duplicate work key: "+k); keys.add(k);
     const pv=string(x.pv,"pv",11,true); if(pv&&!PV.test(pv)) fail("Invalid YouTube ID");
-    return {id:i+1,key:k,title:string(x.title,"title",300),season:string(x.season,"season",40,true),type:string(x.type,"type",80,true),status:string(x.status,"status",80,true),air:string(x.air,"air",300,true),dmm:string(x.dmm,"dmm",800,true),link:url(x.link),other:string(x.other,"other",1000,true),genre:string(x.genre,"genre",300,true),official:url(x.official),updated:string(x.updated,"updated",80,true),...(pv?{pv}:{})};
+    const image=artworkUrl(x.image),imageSource=url(x.imageSource),imageAspect=["portrait","landscape","square"].includes(x.imageAspect)?x.imageAspect:null;
+    return {id:i+1,key:k,title:string(x.title,"title",300),season:string(x.season,"season",40,true),type:string(x.type,"type",80,true),status:string(x.status,"status",80,true),air:string(x.air,"air",300,true),dmm:string(x.dmm,"dmm",800,true),link:url(x.link),other:string(x.other,"other",1000,true),genre:string(x.genre,"genre",300,true),official:url(x.official),updated:string(x.updated,"updated",80,true),...(pv?{pv}:{}),...(image?{image,...(imageSource?{imageSource}:{}),...(imageAspect?{imageAspect}:{})}:{})};
   });
 }
 export function normalizeHistory(items) {

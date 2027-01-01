@@ -17,7 +17,7 @@ export function StoreProvider({children}:{children:React.ReactNode}){
   }).catch(()=>{if(active)setStorageError('保存データを読み込めませんでした。元データを上書きしないでください。');}).finally(()=>{if(active)setLoaded(true)});return()=>{active=false}},[]);
   const change=useCallback((fn:(s:Snapshot)=>Snapshot)=>{
     if(!loaded||storageError)throw Error('端末保存の準備ができていません');
-    const next=fn(latest.current);latest.current=next;setSnapshot(next);
+    const next=fn(latest.current);if(next===latest.current)return;latest.current=next;setSnapshot(next);
     const data=JSON.stringify(next);
     queue.current=queue.current.catch(()=>{}).then(()=>write(data)).catch(()=>{setStorageError('端末への保存に失敗しました。バックアップをコピーしてください。');});
   },[loaded,storageError]);
