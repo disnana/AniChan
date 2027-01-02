@@ -1,3 +1,4 @@
+import {customCategories} from '../../src/visibility';
 import {phone} from '../../src/phone';
 import {PhoneDetail} from '../../src/PhoneDetail';
 import React,{useState} from 'react';
@@ -29,7 +30,8 @@ export default function Detail(){
  {w.other.includes('Prime Video')&&<External label="Prime Videoで探す" url={'https://www.amazon.co.jp/s?k='+encodeURIComponent(w.title)+'&i=instant-video'}/>}
  {!!w.official&&<External label="作品公式サイト" url={w.official}/>}<Text style={{color:p.sub,fontSize:11}}>確認日: {w.updated||'未確認'}</Text></View>
 );
- const library=( <View style={row}><Text style={{color:p.text,fontSize:16,fontWeight:'700'}}>マイリスト</Text>{c.categories.length===0?<Body muted>マイリスト画面でカテゴリを作れます。</Body>:<View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>{c.categories.map(n=><Pill key={n} label={n} selected={(c.assignments[w.key]||[]).includes(n)} onPress={()=>modify(x=>toggleCategory(x,w.key,n))}/>)}</View>}
+ const categories=phone?customCategories(c.categories):c.categories;
+ const library=( <View style={row}><Text style={{color:p.text,fontSize:16,fontWeight:'700'}}>マイリスト</Text>{categories.length===0?<Body muted>マイリスト画面でカテゴリを作れます。</Body>:<View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>{categories.map(n=><Pill key={n} label={n} selected={(c.assignments[w.key]||[]).includes(n)} onPress={()=>modify(x=>toggleCategory(x,w.key,n))}/>)}</View>}
  <Label>通知希望</Label><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{reminderChoices.map(s=><Pill key={s} label={s} selected={(c.reminders[w.key]||'通知なし')===s} onPress={()=>modify(x=>({...x,reminders:{...x.reminders,[w.key]:s}}))}/>)}</View><Body muted>通知設定がONで確定日時がある場合に端末内で通知します。リアルタイムの続報通知は未対応です。</Body></View>
 );
  const recordPanel=( <View style={row}><Text style={{color:p.text,fontSize:16,fontWeight:'700'}}>視聴を記録する</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{providers.map(v=><Pill key={v} label={v==='manual'?'手動':v} selected={provider===v} onPress={()=>setProvider(v)}/>)}</View><Field value={episode} onChangeText={setEpisode} placeholder="話数（任意）"/><Button label="視聴済みとして記録" primary disabled={!loaded} onPress={record}/></View>

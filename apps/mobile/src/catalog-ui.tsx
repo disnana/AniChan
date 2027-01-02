@@ -1,3 +1,4 @@
+import {useWorkActions} from './useWorkActions';
 import {phone,Glyph} from './phone';
 import React from 'react';
 import {View,Text,Pressable,ScrollView,FlatList,Image,StyleSheet,useWindowDimensions} from 'react-native';
@@ -28,9 +29,9 @@ export function Cover({work,radius=6,ratio}:{work:Work;radius?:number;ratio?:num
  return <Artwork work={work} radius={radius} ratio={ratio}/>;
 }
 export function ShelfCard({work,width,favorite}:{work:Work;width:number;favorite:boolean}){
- const p=usePalette();
+ const p=usePalette(),{menu}=useWorkActions();
  return <View style={{width,gap:5}}>
-  <Pressable accessibilityRole="button" accessibilityLabel={work.title+'の詳細'} onPress={()=>router.push({pathname:'/work/[key]',params:{key:work.key}})} style={({pressed})=>({gap:5,opacity:pressed?.72:1})}>
+  <Pressable onLongPress={phone?()=>menu(work):undefined} accessibilityRole="button" accessibilityLabel={work.title+'の詳細'} onPress={()=>router.push({pathname:'/work/[key]',params:{key:work.key}})} style={({pressed})=>({gap:5,opacity:pressed?.72:1})}>
    <PosterArtwork work={work}/>
    {!phone&&<><Text numberOfLines={2} style={{color:p.text,fontSize:13,fontWeight:'600',lineHeight:18}}>{work.image&&artClass(work)!=='portrait'?(work.season||work.type||'放送時期未発表'):work.title}</Text>
    <Text numberOfLines={1} style={{color:work.status.includes('見放題')?p.green:p.sub,fontSize:11}}>{work.status||'配信未確認'}</Text></>}

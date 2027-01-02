@@ -35,3 +35,29 @@ test('filtering suppresses reminders without clearing their settings',()=>{
  assert.equal(count(true),0);
  assert.equal(count(false),1);
 });
+
+import {toggleCategory} from '../src/model.ts';
+import {splitCatalog,HIDDEN,LATER,customCategories} from '../src/visibility.ts';
+test('save for later independently, hide, then restore without losing lists or leaking blocked works',()=>{
+ const snapshot=initialSnapshot(['a','b','c'].map((key,id)=>parseWork({key,id,title:key,genre:id===1?'NSFW':''})));
+ const toggle=(key,label)=>{snapshot.collection=toggleCategory(snapshot.collection,key,label)};
+ toggle('a',LATER);
+ toggle('a','週末に見る');
+ assert.deepEqual(snapshot.collection.favorites,[]);
+ snapshot.collection.history=[{title:'a',provider:'manual'}];
+ toggle('a',HIDDEN);
+ toggle('b',HIDDEN);
+ const {visible,hidden}=splitCatalog(snapshot,true);
+ assert.deepEqual(visible.works.map(w=>w.key),['c']);
+ assert.deepEqual(visible.collection.history,[]);
+ assert.deepEqual(hidden.map(w=>w.key),['a']);
+ assert.equal(splitCatalog(snapshot,false).hidden.length,2);
+ assert.deepEqual(customCategories(snapshot.collection.categories),['週末に見る']);
+ toggle('a',HIDDEN);
+ const restored=splitCatalog(parseBackup(JSON.stringify(snapshot)),true).visible;
+ assert.deepEqual(restored.works.map(w=>w.key),['a','c']);
+ assert.deepEqual(restored.collection.assignments.a,[LATER,'週末に見る']);
+ assert.equal(restored.collection.history.length,1);
+ toggle('a',LATER);
+ assert.deepEqual(snapshot.collection.assignments.a,['週末に見る']);
+});

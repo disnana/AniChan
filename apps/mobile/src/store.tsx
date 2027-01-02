@@ -1,12 +1,13 @@
+import {phone} from './phone';
 import React,{createContext,useContext,useEffect,useState,useRef,useCallback} from 'react';
 import {readLocal,writeLocal} from './storage';
 import demo from '../../../shared/catalog.json';
 import {initialSnapshot,parseBackup,mergeBackup,type Snapshot,type Work,type Collection} from './model';
-import {visibleSnapshot} from './visibility';
+import {splitCatalog} from './visibility';
 const VISIBILITY_KEY='anichan.hideNsfw.v1';
 const KEY='anichan.collection.v1';
 const defaultState=initialSnapshot(demo as Work[]);
-type Store={snapshot:Snapshot;fullSnapshot:Snapshot;hideNsfw:boolean;savingFilter:boolean;filterError:string;setFilter:(value:boolean)=>Promise<void>;loaded:boolean;storageError:string;change:(fn:(s:Snapshot)=>Snapshot)=>void;collection:(fn:(c:Collection)=>Collection)=>void};
+type Store={hidden:Work[];snapshot:Snapshot;fullSnapshot:Snapshot;hideNsfw:boolean;savingFilter:boolean;filterError:string;setFilter:(value:boolean)=>Promise<void>;loaded:boolean;storageError:string;change:(fn:(s:Snapshot)=>Snapshot)=>void;collection:(fn:(c:Collection)=>Collection)=>void};
 const Context=createContext<Store|null>(null);
 const read=()=>readLocal(KEY);
 const write=(value:string)=>writeLocal(KEY,value);
@@ -36,7 +37,7 @@ export function StoreProvider({children}:{children:React.ReactNode}){
       setFilterError('表示設定を保存できませんでした。もう一度お試しください。');
     }finally{setSavingFilter(false)}
   },[]);
-  const visible=React.useMemo(()=>visibleSnapshot(snapshot,hideNsfw!==false),[snapshot,hideNsfw]);
+  const {visible,hidden}=React.useMemo(()=>splitCatalog(snapshot,hideNsfw!==false,phone),[snapshot,hideNsfw]);
   const latest=useRef(snapshot), queue=useRef(Promise.resolve());
   useEffect(()=>{let active=true;read().then(raw=>{
     if(!active)return;
@@ -50,6 +51,6 @@ export function StoreProvider({children}:{children:React.ReactNode}){
   },[loaded,storageError]);
   const collection=useCallback((fn:(c:Collection)=>Collection)=>change(s=>({...s,collection:fn(s.collection)})),[change]);
   if(hideNsfw===null)return null;
-  return <Context.Provider value={{snapshot:visible,fullSnapshot:snapshot,hideNsfw,savingFilter,filterError,setFilter,loaded,storageError,change,collection}}>{children}</Context.Provider>;
+  return <Context.Provider value={{hidden,snapshot:visible,fullSnapshot:snapshot,hideNsfw,savingFilter,filterError,setFilter,loaded,storageError,change,collection}}>{children}</Context.Provider>;
 }
 export function useStore(){const store=useContext(Context);if(!store)throw Error('Store unavailable');return store}

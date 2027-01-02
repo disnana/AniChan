@@ -1,3 +1,4 @@
+import {useWorkActions} from './useWorkActions';
 import React, { useState, useMemo } from 'react';
 import { View, Text, FlatList, Pressable, ScrollView, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
@@ -49,6 +50,7 @@ export function PhoneHeader({ library = false }) {
 function Carousel({ items }: { items: Work[] }) {
   const { width } = useWindowDimensions(),
     step = width - 24;
+  const {menu}=useWorkActions();
   const [index, setIndex] = useState(0);
   if (!items.length) return null;
   return (
@@ -68,7 +70,7 @@ function Carousel({ items }: { items: Work[] }) {
         renderItem={({ item }) => (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={item.title}
+            onLongPress={()=>menu(item)} accessibilityLabel={item.title}
             style={{ width: step - 8 }}
             onPress={() => router.push({ pathname: '/work/[key]', params: { key: item.key } })}
           >
@@ -105,6 +107,7 @@ export function Highlights({
   favorites: string[];
 }) {
   const { width } = useWindowDimensions();
+  const {menu}=useWorkActions();
   const [day, setDay] = useState<number | null>(null);
   const { items, tags, events } = useMemo(() => {
     const items = works.filter(workImage).slice(0, 8);
@@ -199,7 +202,7 @@ export function Highlights({
                 <View style={{ width: (width - 40) / 2 }}>
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => router.push({ pathname: '/work/[key]', params: { key: work.key } })}
+                    onLongPress={()=>menu(work)} onPress={() => router.push({ pathname: '/work/[key]', params: { key: work.key } })}
                   >
                     <Banner work={work} />
                     <Text style={{ color: yellow, fontSize: 11, fontWeight: '700', marginTop: 6 }}>

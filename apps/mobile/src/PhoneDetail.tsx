@@ -1,3 +1,6 @@
+import {useWorkActions} from './useWorkActions';
+import {router} from 'expo-router';
+import {LATER} from './visibility';
 import React, { useState } from 'react';
 import { View, Text, Pressable, Share, ScrollView, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
@@ -19,6 +22,8 @@ type Props = {
   record: React.ReactNode;
 };
 export function PhoneDetail({ work: w, favorite, toggle, info, library, record }: Props) {
+  const {menu,saved,toggle:changeList}=useWorkActions();
+  const later=saved(w);
   const { snapshot, loaded } = useStore();
   const [tab, setTab] = useState('作品情報'),
     [scrolled, setScrolled] = useState(false);
@@ -97,16 +102,16 @@ export function PhoneDetail({ work: w, favorite, toggle, info, library, record }
             {(
               [
                 [favorite ? 'checkmark' : 'heart', 'お気に入り', toggle],
-                ['text.badge.plus', 'マイリスト', () => setTab('マイリスト')],
+                [later?'bookmark.fill':'bookmark', '気になる', () => changeList(w,LATER)],
                 ['clock.arrow.circlepath', '視聴記録', () => setTab('視聴記録')],
-                ['square.and.arrow.up', 'シェア', share],
+                ['ellipsis.circle', 'その他', () => menu(w,()=>router.canGoBack()?router.back():router.replace('/'))],
               ] as const
             ).map(([icon, label, onPress]) => (
               <Pressable
                 key={label}
                 accessibilityRole="button"
                 disabled={label === 'お気に入り' && !loaded}
-                accessibilityState={{ selected: label === 'お気に入り' ? favorite : tab === label }}
+                accessibilityState={{ selected: label === 'お気に入り' ? favorite : label==='気になる'?later:tab===label }}
                 onPress={onPress}
                 style={({ pressed }) => ({
                   flex: 1,
@@ -119,7 +124,7 @@ export function PhoneDetail({ work: w, favorite, toggle, info, library, record }
                 <Glyph
                   name={icon}
                   size={24}
-                  color={label === 'お気に入り' && favorite ? yellow : white}
+                  color={(label === 'お気に入り' && favorite)||(label==='気になる'&&later) ? yellow : white}
                 />
                 <Text style={{ color: gray, fontSize: 10 }}>{label}</Text>
               </Pressable>
