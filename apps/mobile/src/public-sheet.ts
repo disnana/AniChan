@@ -58,6 +58,14 @@ function videoId(raw:string):string{
  return /^[\w-]{11}$/.test(id)?id:'';
 }
 function numericKey(key:string){let n=2166136261;for(let i=0;i<key.length;i++)n=Math.imul(n^key.charCodeAt(i),16777619);return n>>>0}
+function readEditionUrls(value:string,editionUrls:Record<string,string>){
+    for(const line of value.split(/\r?\n/)){
+      if(!line.trim())continue;
+      const entry=line.match(/^\s*([^：:=]+版)\s*[：:=]\s*(https:\/\/\S+)\s*$/i);
+      if(!entry)throw Error('配信版URLは「版名：https://…」の形式で入力してください');
+      editionUrls[entry[1].trim()]=entry[2];
+    }
+}
 export function parsePublicCatalog(csv:string):Work[]{
  const rows=parseCSV(csv),head=rows.shift()?.map(v=>v.trim())||[];
  if(new Set(head).size!==head.length||headers.some(h=>!head.includes(h)))throw Error('公開作品一覧の見出しが一致しません');
@@ -73,12 +81,7 @@ export function parsePublicCatalog(csv:string):Work[]{
     if(val(col))editionUrls[col.slice(0,-3)]=val(col);
   }
   for(const col of ['配信版URL','版別URL']){
-    for(const line of val(col).split(/\r?\n/)){
-      if(!line.trim())continue;
-      const entry=line.match(/^\s*([^：:=]+版)\s*[：:=]\s*(https:\/\/\S+)\s*$/i);
-      if(!entry)throw Error('配信版URLは「版名：https://…」の形式で入力してください');
-      editionUrls[entry[1].trim()]=entry[2];
-    }
+    readEditionUrls(val(col),editionUrls);
   }
   const title=val('作品名'),key=val('作品ID');
   if(!title&&!key&&row.every(s=>!s.trim()))continue;
@@ -92,8 +95,8 @@ export function parsePublicCatalog(csv:string):Work[]{
  return works;
 }
 const allowedDownload=(u:URL)=>u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&/^doc-[a-z0-9-]+-sheets\.googleusercontent\.com$/.test(u.hostname)&&u.pathname.startsWith('/export/');
-export async function getPublicCatalog(source:SheetSource,fetcher:ApiFetcher=fetch):Promise<Work[]>{
- const endpoint=sheetURL(source),ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),18000);
+async function downloadCSV(endpoint:string,fetcher:ApiFetcher):Promise<string>{
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),18000);
  try{
   let requested=endpoint;
   let resp=await fetcher(requested,{method:'GET',credentials:'omit',cache:'no-store',redirect:'manual',headers:{Accept:'text/csv'},signal:ctrl.signal});
@@ -112,8 +115,44 @@ export async function getPublicCatalog(source:SheetSource,fetcher:ApiFetcher=fet
   if(!resp.body)throw Error('公開シートのCSVを読み込めませんでした');
   const decoder=new TextDecoder('utf-8',{fatal:true}),reader=resp.body.getReader(),chunks:string[]=[];let size=0;
   try{for(;;){const r=await reader.read();if(r.done)break;size+=r.value.byteLength;if(size>MAX_BYTES){ctrl.abort();throw Error('公開シートのCSVが2MBを超えています')}chunks.push(decoder.decode(r.value,{stream:true}))}chunks.push(decoder.decode())}finally{reader.releaseLock()}
-  return parsePublicCatalog(chunks.join(''));
+  return chunks.join('');
  } catch(e){if(e instanceof Error&&e.message.match(/公開シート|CSV|作品|リダイレクト|リンク/))throw e;throw Error('公開シートの取得に失敗しました。接続先と公開設定を確認してください')}finally{clearTimeout(timer)}
+}
+export const ANICHAN_SOURCE={id:'1hr5WLBLNkwr9hEfc3pSaU3715P979rb25ZrN57iImKo',gid:'1506169745'};
+const EDITION_GID='681920271';
+export function isAniChanCatalog(source:SheetSource){
+ return source.id===ANICHAN_SOURCE.id && (source.gid===ANICHAN_SOURCE.gid||source.gid==='0');
+}
+
+export function joinEditionSheet(works:Work[],csv:string):Work[]{
+ const rows=parseCSV(csv);
+ const head=rows.shift()?.map(v=>v.trim())??[];
+ const keyIndex=head.indexOf('作品ID'),urlIndex=head.indexOf('配信版URL');
+ if(keyIndex<0||urlIndex<0||new Set(head).size!==head.length)throw Error('配信版一覧の見出しが一致しません');
+ const links=new Map<string,Record<string,string>>();
+ for(const row of rows){
+  const id=row[keyIndex]?.trim();
+  if(!id||links.has(id))throw Error('配信版一覧の作品IDが空欄または重複しています');
+  const urls:Record<string,string>={};
+  readEditionUrls(row[urlIndex]??'',urls);
+  links.set(id,urls);
+ }
+ return works.map(work=>{
+  const extra=links.get(work.key);
+  return extra?parseWork({...work,editionUrls:{...work.editionUrls,...extra}}):work;
+ });
+}
+
+export async function getPublicCatalog(source:SheetSource,fetcher:ApiFetcher=fetch,onEditionError?:()=>void):Promise<Work[]>{
+ const works=parsePublicCatalog(await downloadCSV(sheetURL(source),fetcher));
+ if(!isAniChanCatalog(source))return works;
+ try{
+  const endpoint=sheetURL({...source,gid:EDITION_GID})+'&headers=1';
+  return joinEditionSheet(works,await downloadCSV(endpoint,fetcher));
+ }catch{
+  onEditionError?.();
+  return works;
+ }
 }
 export function mergePublicCatalog(snapshot:Snapshot,works:Work[]):Snapshot{
  const merged=mergeCatalog(snapshot,works);

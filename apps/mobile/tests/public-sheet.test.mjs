@@ -74,3 +74,24 @@ test('multiple cut links from either named columns or a multiline cell',()=>{
  const [work]=parsePublicCatalog(csv([[...header,'配信版URL','ギリ見せ版URL'],[...r,'健全版：https://example.com/1\n限界突破版：https://example.com/2','https://example.com/3']]));
  assert.deepEqual(work.editionUrls,{'健全版':'https://example.com/1','限界突破版':'https://example.com/2','ギリ見せ版':'https://example.com/3'});
 });
+
+import {ANICHAN_SOURCE} from '../src/public-sheet.ts';
+import {editions} from '../src/editions.ts';
+test('AniChan joins the optional edition tab by work ID and keeps separate URLs',async()=>{
+ const links=csv([['作品ID','作品名','配信版URL','未確認の別版'],
+   ['other',r[2],'健全版: https://example.com/other',''],
+   [r[0],'別表記','健全版: https://example.com/a\n限界突破版: https://example.com/b','別版（未確認）']]);
+ const [item]=await getPublicCatalog(ANICHAN_SOURCE,async url=>response(url.includes('gid=681920271')?links:data));
+ assert.equal(item.title,r[2]);
+ assert.equal(editions(item)[0].url,'https://example.com/a');
+ assert.equal(editions(item,false)[0].url,'https://example.com/b');
+ assert.equal(editions(item).length,2);
+});
+test('invalid or unavailable edition sheet leaves the main catalog usable',async()=>{
+ for(const extras of [response('',403),response(csv([['作品ID','配信版URL'],[r[0],'健全版: http://example.com']]))]){
+  let warning=false;
+  const items=await getPublicCatalog(ANICHAN_SOURCE,async url=>url.includes('gid=681920271')?extras:response(data),()=>{warning=true});
+  assert.equal(warning,true);
+  assert.deepEqual(items,parsePublicCatalog(data));
+ }
+});

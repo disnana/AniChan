@@ -2,12 +2,12 @@ import React,{createContext,useContext,useEffect,useState,useRef,useCallback} fr
 import {AppState,View,Text} from 'react-native';
 import {readLocal,writeLocal} from './storage';
 import {useStore} from './store';
-import {getPublicCatalog,mergePublicCatalog,sheetSource,sourceURL,type SheetSource} from './public-sheet';
+import {ANICHAN_SOURCE,isAniChanCatalog,getPublicCatalog,mergePublicCatalog,sheetSource,sourceURL,type SheetSource} from './public-sheet';
 import {publicFetch} from './public-sheet-network';
 import {Body,Button,Field,Label,Section,usePalette} from './ui';
 const KEY='anichan.public-sheet.v1',TTL=6*60*60*1000;
 // Public metadata-only catalog. No account or credentials are included in the app.
-const DEFAULT_SOURCE:SheetSource={id:process.env.EXPO_PUBLIC_ANICHAN_SHEET_ID||'1hr5WLBLNkwr9hEfc3pSaU3715P979rb25ZrN57iImKo',gid:process.env.EXPO_PUBLIC_ANICHAN_SHEET_GID||'1506169745'};
+const DEFAULT_SOURCE:SheetSource={id:process.env.EXPO_PUBLIC_ANICHAN_SHEET_ID||ANICHAN_SOURCE.id,gid:process.env.EXPO_PUBLIC_ANICHAN_SHEET_GID||ANICHAN_SOURCE.gid};
 type Config={source:SheetSource;lastSuccess:number;count:number};
 type SheetContext={config:Config|null;ready:boolean;busy:boolean;message:string;error:string;refresh:(input?:string)=>Promise<void>;disconnect:()=>Promise<void>};
 const Context=createContext<SheetContext|null>(null);
@@ -31,10 +31,12 @@ export function PublicSheetProvider({children}:{children:React.ReactNode}){
   try{if(input!==undefined)src=sheetSource(input);else if(current.current)src=current.current.source;else return}catch(e){setError((e as Error).message);return}
   inFlight.current=true;lastAttempt.current=Date.now();setBusy(true);setError('');setMessage('');
   try{
-   const works=await getPublicCatalog(src,publicFetch);
+   let editionsLoaded=true;
+   const works=await getPublicCatalog(src,publicFetch,()=>{editionsLoaded=false});
    change(s=>mergePublicCatalog(s,works));
-   const saved={source:src,lastSuccess:Date.now(),count:works.length};
+   const saved={source:src,lastSuccess:Date.now(),count:works.length,editionsLoaded};
    await writeLocal(KEY,JSON.stringify(saved));current.current=saved;setConfig(saved);
+   if(!editionsLoaded)setError('配信版一覧を取得できませんでした。別版のリンクを表示するには再度更新してください。');
    setMessage(works.length+'作品を更新しました。お気に入り・履歴はそのままです。');
   }catch(e){setError((e as Error).message)}finally{inFlight.current=false;setBusy(false)}
  },[ready,loaded,storageError,change]);
