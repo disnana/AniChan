@@ -17,7 +17,7 @@ import {parseBackup,parseActions,parseHistoryInput,mergeBackup,mergeHistory,appl
 type Pending={type:'backup';value:Snapshot;label:string}|{type:'history';value:HistoryEntry[];label:string}|{type:'ai';value:Action[];label:string};
 export type SettingsPanel='menu'|'sync'|'backup'|'import'|'notifications'|'private';
 export function DataScreen({panel='menu',initialMode='backup'}:{panel?:SettingsPanel;initialMode?:'backup'|'history'|'ai'}){
- const {fullSnapshot:snapshot,change,loaded,storageError,hideNsfw,savingFilter,filterError,setFilter}=useStore(),p=usePalette();
+ const {fullSnapshot:snapshot,change,loaded,storageError,preferBroadcast,setEdition,hideNsfw,savingFilter,filterError,setFilter}=useStore(),p=usePalette();
  const setPanel=(next:Exclude<SettingsPanel,'menu'>)=>router.push({pathname:'/settings/[panel]',params:{panel:next}});
  const [mode,setMode]=useState<'backup'|'history'|'ai'>(initialMode),[provider,setProvider]=useState<Provider>('DMM TV'),[input,setInput]=useState(''),[pending,setPending]=useState<Pending|null>(null),[error,setError]=useState(''),[info,setInfo]=useState('');
  function edit(v:string){setInput(v);setPending(null);setError('');setInfo('')}
@@ -42,6 +42,13 @@ export function DataScreen({panel='menu',initialMode='backup'}:{panel?:SettingsP
    </View>
    <Switch accessibilityLabel="NSFWタグの作品を非表示" value={hideNsfw} disabled={savingFilter} onValueChange={setFilter} trackColor={{true:'#007AFF'}}/>
   </View>
+  {phone&&<View style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:15,borderBottomColor:p.line,borderBottomWidth:0.5}}>
+   <View style={{flex:1,gap:5}}>
+    <Text style={{color:p.text,fontSize:15,fontWeight:'500'}}>通常版を優先</Text>
+    <Text style={{color:p.sub,fontSize:12,lineHeight:18}}>オンエア版・健全版などを先に表示します。オフにすると別版を優先します。版の記載がある作品は詳細画面でも切り替えられます。NSFWの非表示設定が優先されます。</Text>
+   </View>
+   <Switch accessibilityLabel="通常版を優先" value={preferBroadcast} disabled={savingFilter} onValueChange={setEdition} trackColor={{true:'#007AFF'}}/>
+  </View>}
   {!!filterError&&<Text accessibilityRole="alert" style={{color:p.danger}}>{filterError}</Text>}
  </View>
  <View><Label>一般</Label><MenuRow title="通知" detail="配信予定・端末内通知" onPress={()=>setPanel('notifications')}/></View><View><Label>同期設定</Label><MenuRow title="作品一覧の更新" detail="公開Googleスプレッドシート" onPress={()=>setPanel('sync')}/><MenuRow title="プライベートAPI（任意）" detail="端末間のコレクション共有" onPress={()=>setPanel('private')}/></View><View><Label>データ</Label><MenuRow title="バックアップ" detail="JSONを保存・コピー" onPress={()=>setPanel('backup')}/><MenuRow title="データ取り込み" detail="バックアップ・視聴履歴・AI操作" onPress={()=>setPanel('import')}/></View></View>}{panel==='notifications'&&<NotificationSettings/>}{panel==='sync'&&<PublicSheetPanel/>}{panel==='private'&&<SyncPanel/>}{panel==='backup'&&<Section><Label>バックアップ</Label><Body muted>作品 / お気に入り / 分類 / 視聴履歴 / 通知希望をJSONで出力します。</Body><Button primary label="JSONファイルを共有・保存" onPress={()=>void save()}/><Button label="JSONをコピー" onPress={()=>void copy()}/>{!!error&&<Text style={{color:p.danger}}>{error}</Text>}{!!info&&<Text style={{color:p.green}}>{info}</Text>}</Section>}{panel==='import'&&

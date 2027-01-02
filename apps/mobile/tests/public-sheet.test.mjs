@@ -65,3 +65,12 @@ test('optional catalog tags survive import',()=>{
   assert.equal(work.tags,'冒険, NSFW');
  }
 });
+test('optional edition columns accept direct HTTPS links',()=>{
+ const [work]=parsePublicCatalog(csv([[...header,'オンエア版URL','別版URL'],[...r,'https://example.com/b','https://example.com/a']]));
+ assert.equal(work.editionUrls['オンエア版'],'https://example.com/b');
+ assert.equal(work.alternateUrl,'https://example.com/a');
+});
+test('multiple cut links from either named columns or a multiline cell',()=>{
+ const [work]=parsePublicCatalog(csv([[...header,'配信版URL','ギリ見せ版URL'],[...r,'健全版：https://example.com/1\n限界突破版：https://example.com/2','https://example.com/3']]));
+ assert.deepEqual(work.editionUrls,{'健全版':'https://example.com/1','限界突破版':'https://example.com/2','ギリ見せ版':'https://example.com/3'});
+});

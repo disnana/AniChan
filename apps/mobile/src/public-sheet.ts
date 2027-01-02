@@ -61,19 +61,32 @@ function numericKey(key:string){let n=2166136261;for(let i=0;i<key.length;i++)n=
 export function parsePublicCatalog(csv:string):Work[]{
  const rows=parseCSV(csv),head=rows.shift()?.map(v=>v.trim())||[];
  if(new Set(head).size!==head.length||headers.some(h=>!head.includes(h)))throw Error('公開作品一覧の見出しが一致しません');
- const allowed=new Set<string>([...headers,'タグ','tags','DMM視聴条件','DMM TV視聴条件','DMM TV視聴区分']);
- if(head.some(h=>!allowed.has(h)))throw Error('公開作品一覧に未対応の列があります');
+ const allowed=new Set<string>([...headers,'配信版URL','版別URL','通常版URL','オンエア版URL','健全版URL','別版URL','タグ','tags','DMM視聴条件','DMM TV視聴条件','DMM TV視聴区分']);
+ const urlColumns=head.filter(h=>/^[^：:\n]{1,40}版URL$/.test(h)&&!allowed.has(h));
+ if(head.some(h=>!allowed.has(h)&&!urlColumns.includes(h)))throw Error('公開作品一覧に未対応の列があります');
  const seen=new Set<string>(),works:Work[]=[];
  for(const row of rows){
   if(row.length>head.length)throw Error('CSVの列数が一致しません');
   const val=(h:string)=>{const i=head.indexOf(h);return i<0?'':(row[i]||'').trim()};
+  const editionUrls:Record<string,string>={};
+  for(const col of [...urlColumns,'通常版URL','健全版URL','オンエア版URL']){
+    if(val(col))editionUrls[col.slice(0,-3)]=val(col);
+  }
+  for(const col of ['配信版URL','版別URL']){
+    for(const line of val(col).split(/\r?\n/)){
+      if(!line.trim())continue;
+      const entry=line.match(/^\s*([^：:=]+版)\s*[：:=]\s*(https:\/\/\S+)\s*$/i);
+      if(!entry)throw Error('配信版URLは「版名：https://…」の形式で入力してください');
+      editionUrls[entry[1].trim()]=entry[2];
+    }
+  }
   const title=val('作品名'),key=val('作品ID');
   if(!title&&!key&&row.every(s=>!s.trim()))continue;
   if(!key||!title||seen.has(key))throw Error('作品IDが空欄または重複しています');
   seen.add(key);
   const dmm=val('DMM TV配信日時・視聴条件'), status=val('DMM視聴条件')||val('DMM TV視聴条件')||val('DMM TV視聴区分')||statusFrom(dmm);
   const aspect=val('公式画像比率'),pv=videoId(val('公式PV'));
-  works.push(parseWork({id:numericKey(key),key,title,season:val('放送時期'),type:val('種別'),status,air:val('放送開始（JST）'),dmm,link:val('DMM公式リンク'),other:val('その他の配信先'),genre:val('ジャンル'),tags:val('タグ')||val('tags'),official:val('作品公式'),updated:val('確認日'),pv,image:val('公式画像URL'),imageSource:val('公式画像出典'),imageAspect:aspect==='縦'?'portrait':aspect==='横'?'landscape':aspect==='正方形'?'square':aspect}));
+  works.push(parseWork({id:numericKey(key),key,title,season:val('放送時期'),type:val('種別'),status,air:val('放送開始（JST）'),dmm,link:val('DMM公式リンク'),other:val('その他の配信先'),genre:val('ジャンル'),editionUrls,alternateUrl:val('別版URL'),tags:val('タグ')||val('tags'),official:val('作品公式'),updated:val('確認日'),pv,image:val('公式画像URL'),imageSource:val('公式画像出典'),imageAspect:aspect==='縦'?'portrait':aspect==='横'?'landscape':aspect==='正方形'?'square':aspect}));
  }
  if(!works.length)throw Error('公開作品一覧に作品がありません');
  return works;

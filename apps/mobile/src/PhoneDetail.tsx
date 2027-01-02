@@ -7,7 +7,8 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { type Work, workImage, thumbnail } from './model';
 import { Back, Tool, capsule, white, gray, ink, yellow, Glyph } from './phone';
-import { openURL, Button } from './ui';
+import {editions} from './editions';
+import { openURL, Button, Pill } from './ui';
 import Player from './Player';
 import { Shelf } from './catalog-ui';
 import { genreTags } from './search-index';
@@ -24,14 +25,23 @@ type Props = {
 export function PhoneDetail({ work: w, favorite, toggle, info, library, record }: Props) {
   const {menu,saved,toggle:changeList}=useWorkActions();
   const later=saved(w);
-  const { snapshot, loaded } = useStore();
+  const { snapshot, loaded, preferBroadcast } = useStore();
+  const choices=editions(w,preferBroadcast);
+  const [selected,setSelected]=useState<string>();
+  const edition=choices.find(item=>item.label===selected)??choices[0];
+  const direct=edition?.url;
+  const dmmHome=w.link==='https://tv.dmm.com/vod/'||w.link==='https://tv.dmm.com/';
+  const otherService=edition&&!direct;
+  const officialGuide=!!(otherService&&w.official);
+  const destination=direct||(otherService?w.official:w.link);
+  const action=direct?edition.label+'を開く':officialGuide?'公式サイトで配信先を確認':destination&&dmmHome?'DMM TVを開く':destination?'DMM TVで作品を開く':w.pv?'▶  公式PVを見る':'公式サイトを開く';
   const [tab, setTab] = useState('作品情報'),
     [scrolled, setScrolled] = useState(false);
   const [failed, setFailed] = useState(false),
     [playing, setPlaying] = useState(false);
   const src = thumbnail(w.pv) || workImage(w);
   const share = () =>
-    void Share.share({ message: w.title, url: w.official || w.link || undefined }).catch(() => {});
+    void Share.share({ message: w.title, url: direct || w.official || destination || undefined }).catch(() => {});
   const related = React.useMemo(() => {
     const tags = new Set(genreTags(w.genre));
     return snapshot.works
@@ -85,13 +95,21 @@ export function PhoneDetail({ work: w, favorite, toggle, info, library, record }
               {w.status}
             </Text>
           )}
-          {!!(w.link || w.pv || w.official) && (
+          {edition&&<>
+            <Text style={{color:white,fontSize:14,fontWeight:'600'}}>配信バージョン</Text>
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
+              {choices.map(item=><Pill key={item.label} label={item.label} selected={item===edition} onPress={()=>setSelected(item.label)}/>)}
+            </View>
+            {!!edition.services.length&&<Text style={{color:white,fontSize:13}}>{edition.label}　{edition.services.join('・')}</Text>}
+            {!direct&&<Text style={{color:gray,fontSize:12,lineHeight:18}}>「{edition.label}」の個別リンクは未登録です。</Text>}
+          </>}
+          {!!(destination || (!edition && (w.pv || w.official))) && (
             <Button
               primary
-              label={w.link ? '▶  DMM TVで作品を開く' : w.pv ? '▶  公式PVを見る' : '公式サイトを開く'}
+              label={action}
               onPress={() =>
-                w.link
-                  ? void openURL(w.link)
+                destination
+                  ? void openURL(destination)
                   : w.pv
                     ? (setTab('公式PV'), setPlaying(true))
                     : void openURL(w.official)

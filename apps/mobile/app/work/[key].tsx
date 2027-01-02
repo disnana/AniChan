@@ -14,7 +14,7 @@ import {Icon} from '../../src/Icon';
 import Player from '../../src/Player';
 export default function Detail(){
  const {key}=useLocalSearchParams<{key:string}>(),{snapshot,collection,loaded}=useStore(),p=usePalette();
- const w=snapshot.works.find(v=>v.key===key);
+ const w=snapshot.works.find(v=>v.key===key||v.editionRows?.some(row=>row.key===key));
  const [actualArt,setActualArt]=useState<{key:string;ratio:number}|null>(null);
  const [play,setPlay]=useState(false),[broken,setBroken]=useState(false),[episode,setEpisode]=useState(''),[provider,setProvider]=useState<Provider>('manual');
  if(!w)return <Page><Button label="閉じる" onPress={()=>router.back()}/><Empty title="作品が見つかりません" subtitle="一覧に戻ってください。"/></Page>;
