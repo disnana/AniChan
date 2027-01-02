@@ -2,14 +2,41 @@ import React,{createContext,useContext,useEffect,useState,useRef,useCallback} fr
 import {readLocal,writeLocal} from './storage';
 import demo from '../../../shared/catalog.json';
 import {initialSnapshot,parseBackup,mergeBackup,type Snapshot,type Work,type Collection} from './model';
+import {visibleSnapshot} from './visibility';
+const VISIBILITY_KEY='anichan.hideNsfw.v1';
 const KEY='anichan.collection.v1';
 const defaultState=initialSnapshot(demo as Work[]);
-type Store={snapshot:Snapshot;loaded:boolean;storageError:string;change:(fn:(s:Snapshot)=>Snapshot)=>void;collection:(fn:(c:Collection)=>Collection)=>void};
+type Store={snapshot:Snapshot;fullSnapshot:Snapshot;hideNsfw:boolean;savingFilter:boolean;filterError:string;setFilter:(value:boolean)=>Promise<void>;loaded:boolean;storageError:string;change:(fn:(s:Snapshot)=>Snapshot)=>void;collection:(fn:(c:Collection)=>Collection)=>void};
 const Context=createContext<Store|null>(null);
 const read=()=>readLocal(KEY);
 const write=(value:string)=>writeLocal(KEY,value);
 export function StoreProvider({children}:{children:React.ReactNode}){
   const [snapshot,setSnapshot]=useState(defaultState),[loaded,setLoaded]=useState(false),[storageError,setStorageError]=useState('');
+  const [hideNsfw,setHideNsfw]=useState<boolean|null>(null);
+  const [savingFilter,setSavingFilter]=useState(false);
+  const [filterError,setFilterError]=useState('');
+  useEffect(()=>{
+    let active=true;
+    readLocal(VISIBILITY_KEY).then(value=>{
+      if(active)setHideNsfw(value==='1');
+    }).catch(()=>{
+      if(!active)return;
+      setHideNsfw(true);
+      setFilterError('表示設定を読み込めなかったため、NSFW作品を非表示にしています。');
+    });
+    return ()=>{active=false};
+  },[]);
+  const setFilter=useCallback(async(value:boolean)=>{
+    setSavingFilter(true);
+    try{
+      await writeLocal(VISIBILITY_KEY,value?'1':'0');
+      setHideNsfw(value);
+      setFilterError('');
+    }catch{
+      setFilterError('表示設定を保存できませんでした。もう一度お試しください。');
+    }finally{setSavingFilter(false)}
+  },[]);
+  const visible=React.useMemo(()=>visibleSnapshot(snapshot,hideNsfw!==false),[snapshot,hideNsfw]);
   const latest=useRef(snapshot), queue=useRef(Promise.resolve());
   useEffect(()=>{let active=true;read().then(raw=>{
     if(!active)return;
@@ -22,6 +49,7 @@ export function StoreProvider({children}:{children:React.ReactNode}){
     queue.current=queue.current.catch(()=>{}).then(()=>write(data)).catch(()=>{setStorageError('端末への保存に失敗しました。バックアップをコピーしてください。');});
   },[loaded,storageError]);
   const collection=useCallback((fn:(c:Collection)=>Collection)=>change(s=>({...s,collection:fn(s.collection)})),[change]);
-  return <Context.Provider value={{snapshot,loaded,storageError,change,collection}}>{children}</Context.Provider>;
+  if(hideNsfw===null)return null;
+  return <Context.Provider value={{snapshot:visible,fullSnapshot:snapshot,hideNsfw,savingFilter,filterError,setFilter,loaded,storageError,change,collection}}>{children}</Context.Provider>;
 }
 export function useStore(){const store=useContext(Context);if(!store)throw Error('Store unavailable');return store}

@@ -13,7 +13,7 @@ import {readSession,writeSession,clearSession} from './session-storage';
 type Pending={mode:'pull';remote:RemoteCollection}|{mode:'push';collection:Collection;revision:number};
 function counts(c:Collection){return 'お気に入り '+c.favorites.length+'件／カテゴリ '+c.categories.length+'件／視聴履歴 '+c.history.length+'件'}
 export default function SyncPanel(){
- const p=usePalette(),{snapshot,change,loaded,storageError}=useStore();
+ const p=usePalette(),{fullSnapshot:snapshot,change,loaded,storageError}=useStore();
  const [base,setBase]=useState(''),[token,setToken]=useState(''),[canSave,setCanSave]=useState(false),[remembered,setRemembered]=useState(false);
  const [busy,setBusy]=useState(false),[checking,setChecking]=useState(false),[initializing,setInitializing]=useState(true),[revision,setRevision]=useState<number|null>(null),[pending,setPending]=useState<Pending|null>(null),[info,setInfo]=useState(''),[error,setError]=useState('');
  const [mode,setMode]=useState<'google'|'legacy'>('google'),[pair,setPair]=useState<Pairing|null>(null),[session,setSession]=useState<OwnerSession|null>(null),[browserOpened,setBrowserOpened]=useState(false),[appActive,setAppActive]=useState(AppState.currentState==='active');

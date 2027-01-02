@@ -1,6 +1,6 @@
 export interface Work {
   id: number; key: string; title: string; season: string; type: string; status: string;
-  air: string; dmm: string; link: string; other: string; genre: string; official: string;
+  air: string; dmm: string; link: string; other: string; genre: string; tags?: string; official: string;
   updated: string; pv?: string; image?:string; imageSource?:string; imageAspect?:'portrait'|'landscape'|'square';
 }
 export const providers = ['DMM TV','ABEMA','Prime Video','manual'] as const;
@@ -49,7 +49,8 @@ export function parseWork(x:unknown):Work {
   if(!title||!Number.isSafeInteger(o.id)||Number(o.id)<0)throw Error('作品のIDまたはタイトルが不正です');
   const link=safeUrl(o.link), official=safeUrl(o.official), image=safeArtworkUrl(o.image), imageSource=safeUrl(o.imageSource);
   if ((o.link&&!link)||(o.official&&!official)||(o.image&&!image)||(o.imageSource&&!imageSource))throw Error('リンクは認証情報を含まないHTTPS URLのみです');
-  return {id:Number(o.id),key:k,title,season:txt(o.season,80),type:txt(o.type,100),status:txt(o.status,100),air:txt(o.air),
+  const tags=txt(Array.isArray(o.tags)?o.tags.map(t=>txt(t,500)).filter(Boolean).join('・'):o.tags,500);
+  return {...(tags?{tags}:{}),id:Number(o.id),key:k,title,season:txt(o.season,80),type:txt(o.type,100),status:txt(o.status,100),air:txt(o.air),
     dmm:txt(o.dmm,2000),link,other:txt(o.other,2000),genre:txt(o.genre,500),official,updated:txt(o.updated,80),
     ...((typeof o.pv==='string'&&/^[\w-]{11}$/.test(o.pv))?{pv:o.pv}:{}),...(image?{image,...(imageSource?{imageSource}:{}),...(['portrait','landscape','square'].includes(String(o.imageAspect))?{imageAspect:o.imageAspect as Work['imageAspect']}: {})}: {})};
 }

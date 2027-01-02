@@ -1,6 +1,6 @@
 import {phone,Bar} from './phone';
 import React,{useState} from 'react';
-import {View,Text,ScrollView,Alert,Pressable} from 'react-native';
+import {View,Text,ScrollView,Alert,Pressable,Switch} from 'react-native';
 import {router} from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
@@ -17,7 +17,7 @@ import {parseBackup,parseActions,parseHistoryInput,mergeBackup,mergeHistory,appl
 type Pending={type:'backup';value:Snapshot;label:string}|{type:'history';value:HistoryEntry[];label:string}|{type:'ai';value:Action[];label:string};
 export type SettingsPanel='menu'|'sync'|'backup'|'import'|'notifications'|'private';
 export function DataScreen({panel='menu',initialMode='backup'}:{panel?:SettingsPanel;initialMode?:'backup'|'history'|'ai'}){
- const {snapshot,change,loaded,storageError}=useStore(),p=usePalette();
+ const {fullSnapshot:snapshot,change,loaded,storageError,hideNsfw,savingFilter,filterError,setFilter}=useStore(),p=usePalette();
  const setPanel=(next:Exclude<SettingsPanel,'menu'>)=>router.push({pathname:'/settings/[panel]',params:{panel:next}});
  const [mode,setMode]=useState<'backup'|'history'|'ai'>(initialMode),[provider,setProvider]=useState<Provider>('DMM TV'),[input,setInput]=useState(''),[pending,setPending]=useState<Pending|null>(null),[error,setError]=useState(''),[info,setInfo]=useState('');
  function edit(v:string){setInput(v);setPending(null);setError('');setInfo('')}
@@ -33,7 +33,18 @@ export function DataScreen({panel='menu',initialMode='backup'}:{panel?:SettingsP
  }catch(e){setError((e as Error).message)}}
  function apply(){if(!pending)return;const selected=pending;try{change(s=>selected.type==='backup'?mergeBackup(s,selected.value):{...s,collection:selected.type==='history'?{...s.collection,history:mergeHistory(s.collection.history,selected.value)}:applyActions(s.collection,selected.value)});setPending(null);setInput('');setInfo('確認した変更を適用しました。端末内に保存されます。')}catch(e){setError((e as Error).message)}}
  return <Page>{phone?<Bar title={{menu:'設定',sync:'作品一覧の更新',private:'プライベートAPI',backup:'バックアップ',import:'データ取り込み',notifications:'通知'}[panel]}/>:<View style={{paddingHorizontal:16,paddingVertical:6,alignItems:'flex-start'}}><Pressable accessibilityRole="button" accessibilityLabel="戻る" hitSlop={8} style={{width:36,height:36,borderRadius:18,alignItems:'center',justifyContent:'center',backgroundColor:p.surface2}} onPress={()=>{router.back()}}><Icon name="back" color={p.text} size={23}/></Pressable></View>}<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:phone?16:20,paddingBottom:40,gap:15,maxWidth:850,width:'100%',alignSelf:'center'}}>{!phone&&<Text style={{fontWeight:'800',fontSize:25,color:p.text}}>{{menu:'設定',sync:'作品一覧の更新',private:'プライベートAPI',backup:'バックアップ',import:'データ取り込み',notifications:'通知'}[panel]}</Text>}{!phone&&panel==='menu'&&<Body muted>作品とコレクションの設定</Body>}{!!storageError&&<Text style={{color:p.danger}}>{storageError}</Text>}
- <>{panel==='menu'&&<View style={{gap:18}}><View><Label>一般</Label><MenuRow title="通知" detail="配信予定・端末内通知" onPress={()=>setPanel('notifications')}/></View><View><Label>同期設定</Label><MenuRow title="作品一覧の更新" detail="公開Googleスプレッドシート" onPress={()=>setPanel('sync')}/><MenuRow title="プライベートAPI（任意）" detail="端末間のコレクション共有" onPress={()=>setPanel('private')}/></View><View><Label>データ</Label><MenuRow title="バックアップ" detail="JSONを保存・コピー" onPress={()=>setPanel('backup')}/><MenuRow title="データ取り込み" detail="バックアップ・視聴履歴・AI操作" onPress={()=>setPanel('import')}/></View></View>}{panel==='notifications'&&<NotificationSettings/>}{panel==='sync'&&<PublicSheetPanel/>}{panel==='private'&&<SyncPanel/>}{panel==='backup'&&<Section><Label>バックアップ</Label><Body muted>作品 / お気に入り / 分類 / 視聴履歴 / 通知希望をJSONで出力します。</Body><Button primary label="JSONファイルを共有・保存" onPress={()=>void save()}/><Button label="JSONをコピー" onPress={()=>void copy()}/>{!!error&&<Text style={{color:p.danger}}>{error}</Text>}{!!info&&<Text style={{color:p.green}}>{info}</Text>}</Section>}{panel==='import'&&
+ <>{panel==='menu'&&<View style={{gap:18}}><View>
+  <Label>作品の表示</Label>
+  <View style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:15,borderBottomColor:p.line,borderBottomWidth:0.5}}>
+   <View style={{flex:1,gap:5}}>
+    <Text style={{color:p.text,fontSize:15,fontWeight:'500'}}>NSFWタグの作品を非表示</Text>
+    <Text style={{color:p.sub,fontSize:12,lineHeight:18}}>この端末で、ジャンル・タグ・カテゴリに「NSFW」がある作品を一覧や履歴から隠し、通知も停止します。登録内容は残ります。</Text>
+   </View>
+   <Switch accessibilityLabel="NSFWタグの作品を非表示" value={hideNsfw} disabled={savingFilter} onValueChange={setFilter} trackColor={{true:'#007AFF'}}/>
+  </View>
+  {!!filterError&&<Text accessibilityRole="alert" style={{color:p.danger}}>{filterError}</Text>}
+ </View>
+ <View><Label>一般</Label><MenuRow title="通知" detail="配信予定・端末内通知" onPress={()=>setPanel('notifications')}/></View><View><Label>同期設定</Label><MenuRow title="作品一覧の更新" detail="公開Googleスプレッドシート" onPress={()=>setPanel('sync')}/><MenuRow title="プライベートAPI（任意）" detail="端末間のコレクション共有" onPress={()=>setPanel('private')}/></View><View><Label>データ</Label><MenuRow title="バックアップ" detail="JSONを保存・コピー" onPress={()=>setPanel('backup')}/><MenuRow title="データ取り込み" detail="バックアップ・視聴履歴・AI操作" onPress={()=>setPanel('import')}/></View></View>}{panel==='notifications'&&<NotificationSettings/>}{panel==='sync'&&<PublicSheetPanel/>}{panel==='private'&&<SyncPanel/>}{panel==='backup'&&<Section><Label>バックアップ</Label><Body muted>作品 / お気に入り / 分類 / 視聴履歴 / 通知希望をJSONで出力します。</Body><Button primary label="JSONファイルを共有・保存" onPress={()=>void save()}/><Button label="JSONをコピー" onPress={()=>void copy()}/>{!!error&&<Text style={{color:p.danger}}>{error}</Text>}{!!info&&<Text style={{color:p.green}}>{info}</Text>}</Section>}{panel==='import'&&
  <Section><Label>取り込み形式</Label><View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}><Pill label="バックアップ" selected={mode==='backup'} onPress={()=>select('backup')}/><Pill label="視聴履歴" selected={mode==='history'} onPress={()=>select('history')}/><Pill label="AI操作" selected={mode==='ai'} onPress={()=>select('ai')}/></View>
  {mode==='history'&&<><Body muted>配信サービスから利用者本人が取得した履歴を、1作品1行のテキストまたはJSONで貼り付けます。ログイン情報やCookieは入力しないでください。</Body><View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{providers.map(v=><Pill key={v} label={v==='manual'?'手動':v} selected={provider===v} onPress={()=>{setProvider(v);setPending(null)}}/>)}</View><Button label="DMM TV公式の視聴履歴案内" onPress={()=>void openURL('https://support.dmm.com/dmm-tv/article/47605')}/><Button label="ABEMA公式の視聴履歴案内" onPress={()=>void openURL('https://help.abema.tv/hc/ja/articles/360020600092')}/></>}
  {mode==='ai'&&<Body muted>AIが生成した version:1 / actions のJSONのみ。対応操作は favorite と category です。適用前に全操作を確認できます。</Body>}

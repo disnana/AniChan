@@ -59,3 +59,9 @@ test('unchanged public catalog avoids snapshot rewrite',async()=>{
  const snap=initialSnapshot([w]);
  assert.equal(mergePublicCatalog(snap,[w]),snap);
 });
+test('optional catalog tags survive import',()=>{
+ for(const column of ['タグ','tags']){
+  const [work]=parsePublicCatalog(csv([[...header,column],[...r,'冒険, NSFW']]));
+  assert.equal(work.tags,'冒険, NSFW');
+ }
+});
